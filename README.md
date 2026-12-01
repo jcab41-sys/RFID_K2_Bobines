@@ -281,3 +281,9 @@ Page web, Réglages, fichier `.bin`. Tu peux aussi passer par l'IDE, avec le por
 
 ## Compiler l'appli Android soi-même
 Le plus simple : installer `appli_android/BobinesK2.apk`. Pour la recompiler, ouvrir `appli_android/sources` dans Android Studio. La clé de signature (`app/cle_appli.jks`) n'est pas publiée : en créer une et l'indiquer dans `app/build.gradle`.
+
+## Tags divers : types de contenu
+Texte, lien, réseau social, Wi-Fi, contact, appel, SMS, e-mail, lieu, **plusieurs infos sur un même tag**, **événement d'agenda** (Google Agenda),
+**fiche objet** (achat, garantie, n° de série, notes, notice), **urgence / ICE**, **itinéraire GPS**, **ouvrir une appli Android**, **raccourci iPhone**.
+Longueur : la page indique en direct quels tags peuvent contenir le message (NTAG213 ≈ 130 caractères, NTAG215 ≈ 490, NTAG216 ≈ 870, carte MIFARE ≈ 700 ;
+les accents comptent double). Pour plus long : écrire un lien vers une page qui contient tout le texte.

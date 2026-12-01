@@ -44,7 +44,7 @@ textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #444;backgrou
 .bob .n{flex:1}.bob small{color:#99a}.bob select{width:auto;padding:5px;font-size:13px}.bob button{padding:6px 9px;font-size:13px}
 .bas{background:#3a2a1a}
 </style></head><body>
-<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 1 déc. 2026 · 14h25</small></h1>
+<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 1 déc. 2026 · 19h45</small></h1>
 <div class="st" id="conn">Connexion…</div>
 <button class="big b" id="btBtn" style="display:none" onclick="bleConnect()">Se connecter en Bluetooth</button>
 <div class="tabs"><button id="tabK2" class="tab on" onclick="setPart('k2',1)">🧵 Imprimante K2</button>
@@ -141,6 +141,10 @@ Sur le lecteur : pose la bobine puis pousse le joystick à <b>droite</b> pour pa
 <option value="reseau">💬 Réseau social</option><option value="wifi">📶 Wi-Fi</option>
 <option value="contact">👤 Contact (carte de visite)</option><option value="tel">📞 Appel téléphonique</option>
 <option value="sms">✉️ SMS</option><option value="email">📧 E-mail</option><option value="geo">📍 Lieu / adresse</option>
+<option value="multi">🧩 Plusieurs infos (texte + lien + numéro)</option><option value="agenda">📅 Événement d'agenda</option>
+<option value="objet">🏷️ Fiche objet (achat, garantie…)</option><option value="ice">🆘 Urgence / ICE</option>
+<option value="route">🧭 Itinéraire GPS</option><option value="appli">📱 Ouvrir une appli Android</option>
+<option value="ios">⚡ Raccourci iPhone</option>
 </select>
 <div class="f" id="f_texte"><label>Texte</label><textarea id="w_texte" rows="3" placeholder="Bonjour !"></textarea></div>
 <div class="f" id="f_lien"><label>Adresse du site</label><input id="w_lien" placeholder="https://www.exemple.fr"></div>
@@ -162,6 +166,31 @@ Sur le lecteur : pose la bobine puis pousse le joystick à <b>droite</b> pour pa
 <div class="f" id="f_email"><label>Adresse e-mail</label><input id="w_mail" type="email"><label>Sujet</label><input id="w_suj"><label>Message</label><textarea id="w_corps" rows="2"></textarea></div>
 <div class="f" id="f_geo"><label>Adresse (ou laisser vide et donner les coordonnées)</label><input id="w_adr" placeholder="10 rue de la Paix, Paris">
 <div class="row"><div><label>Latitude</label><input id="w_lat" placeholder="48.8566"></div><div><label>Longitude</label><input id="w_lon" placeholder="2.3522"></div></div></div>
+<div class="f" id="f_multi"><label>Texte</label><textarea id="m_txt" rows="3" placeholder="Atelier de JCharles"></textarea>
+<label>Lien (facultatif)</label><input id="m_url" placeholder="https://github.com/…"><label>Numéro de téléphone (facultatif)</label><input id="m_tel" type="tel">
+<small>Le téléphone ouvre en général la première info ; les autres s'affichent quand on lit le tag avec une appli NFC.</small></div>
+<div class="f" id="f_agenda"><label>Titre</label><input id="a_tit" placeholder="Réunion club maker">
+<div class="row"><div><label>Début</label><input id="a_deb" type="datetime-local"></div><div><label>Fin</label><input id="a_fin" type="datetime-local"></div></div>
+<label>Lieu</label><input id="a_lieu"><label>Détails</label><textarea id="a_det" rows="2"></textarea>
+<small>Ouvre Google Agenda avec l'événement prêt à être ajouté (marche aussi sur iPhone, dans le navigateur).</small></div>
+<div class="f" id="f_objet"><label>Objet</label><input id="o_nom" placeholder="Perceuse Bosch">
+<div class="row"><div><label>Date d'achat</label><input id="o_ach" type="date"></div><div><label>Garantie jusqu'au</label><input id="o_gar" type="date"></div></div>
+<div class="row"><div><label>Magasin</label><input id="o_mag"></div><div><label>Prix</label><input id="o_prix" placeholder="89 €"></div></div>
+<label>N° de série</label><input id="o_ser"><label>Notes</label><textarea id="o_not" rows="3" placeholder="Forets dans le tiroir 2, batterie 18 V…"></textarea>
+<label>Lien vers la notice (facultatif)</label><input id="o_url" placeholder="https://…"></div>
+<div class="f" id="f_ice"><label>Nom</label><input id="i_nom">
+<div class="row"><div><label>Personne à prévenir</label><input id="i_pnom"></div><div><label>Son téléphone</label><input id="i_ptel" type="tel"></div></div>
+<label>Informations utiles (groupe sanguin, allergies, traitement…)</label><textarea id="i_inf" rows="3"></textarea>
+<small>⚠️ Ce tag peut être lu par n'importe quel téléphone : n'y mets que ce que tu acceptes de montrer.</small></div>
+<div class="f" id="f_route"><label>Destination (adresse)</label><input id="r_adr" placeholder="10 rue de la Paix, Paris">
+<label>Mode</label><select id="r_mode"><option value="driving">🚗 Voiture</option><option value="walking">🚶 À pied</option><option value="bicycling">🚲 Vélo</option><option value="transit">🚌 Transports</option></select></div>
+<div class="f" id="f_appli"><label>Nom du paquet Android de l'appli</label><input id="p_pkg" list="pkgs" placeholder="com.whatsapp">
+<datalist id="pkgs"><option value="com.whatsapp">WhatsApp</option><option value="com.spotify.music">Spotify</option>
+<option value="com.google.android.apps.maps">Google Maps</option><option value="com.google.android.youtube">YouTube</option>
+<option value="com.instagram.android">Instagram</option><option value="io.jcharles.bobinesk2">Bobines K2</option></datalist>
+<small>Le nom du paquet se trouve dans l'adresse de l'appli sur le Play Store (…?id=<b>com.exemple.appli</b>). Si l'appli n'est pas installée, le Play Store s'ouvre. Android seulement.</small></div>
+<div class="f" id="f_ios"><label>Nom exact du raccourci (appli Raccourcis de l'iPhone)</label><input id="s_nom" placeholder="Allumer l'atelier">
+<small>L'iPhone demande de confirmer avant de lancer le raccourci. Pour un lancement sans question, crée plutôt une automatisation « NFC » dans l'appli Raccourcis.</small></div>
 <div class="st" id="taille" style="margin-top:8px"></div>
 <button class="big g" onclick="ecrireN()">✍️ Écrire sur le tag</button>
 <div id="msgT">Prêt.</div>
@@ -283,6 +312,7 @@ const RES={instagram:'https://www.instagram.com/',facebook:'https://www.facebook
  x:'https://x.com/',linkedin:'https://www.linkedin.com/in/',whatsapp:'https://wa.me/',snapchat:'https://www.snapchat.com/add/',pinterest:'https://www.pinterest.com/',
  telegram:'https://t.me/',threads:'https://www.threads.net/@'};
 function message(){let v=$('nt').value,g=id=>$(id).value.trim();
+ let m2=message2(v,g);if(m2)return m2;
  if(v=='texte'){if(!g('w_texte'))throw'Écris un texte.';return recTexte($('w_texte').value);}
  if(v=='lien'){let u=g('w_lien');if(!u)throw'Donne une adresse.';if(!/^[a-z]+:/i.test(u))u='https://'+u;return recUri(u);}
  if(v=='reseau'){let i=g('w_id').replace(/^@/,'');if(!i)throw'Donne ton identifiant.';if($('w_res').value=='whatsapp')i=i.replace(/[^0-9]/g,'');return recUri(RES[$('w_res').value]+i);}
@@ -294,10 +324,32 @@ function message(){let v=$('nt').value,g=id=>$(id).value.trim();
   if(g('w_corps'))q.push('body='+encodeURIComponent(g('w_corps')));return recUri('mailto:'+g('w_mail')+(q.length?'?'+q.join('&'):''));}
  if(v=='geo'){if(g('w_lat')&&g('w_lon'))return recUri('geo:'+g('w_lat')+','+g('w_lon'));if(!g('w_adr'))throw'Donne une adresse ou des coordonnées.';
   return recUri('geo:0,0?q='+encodeURIComponent(g('w_adr')));}}
+// plusieurs enregistrements dans un même message : MB sur le premier, ME sur le dernier
+function plusieurs(L){L=L.filter(x=>x);return [].concat(...L.map((r,i)=>{r=r.slice();r[0]=(r[0]&0x3F)|(i==0?0x80:0)|(i==L.length-1?0x40:0);return r;}));}
+const dfr=d=>d?d.split('-').reverse().join('/'):'';
+const gcal=d=>d?d.replace(/[-:]/g,'').slice(0,13)+'00':'';
+function message2(v,g){
+ if(v=='multi'){if(!g('m_txt')&&!g('m_url')&&!g('m_tel'))throw'Remplis au moins une info.';let u=g('m_url');if(u&&!/^[a-z]+:/i.test(u))u='https://'+u;
+  return plusieurs([g('m_txt')?recTexte($('m_txt').value):null,u?recUri(u):null,g('m_tel')?recUri('tel:'+g('m_tel').replace(/\s/g,'')):null]);}
+ if(v=='agenda'){if(!g('a_tit')||!g('a_deb'))throw'Donne un titre et une date de début.';let fin=g('a_fin')||g('a_deb');
+  let u='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(g('a_tit'))+'&dates='+gcal(g('a_deb'))+'/'+gcal(fin)+
+   (g('a_lieu')?'&location='+encodeURIComponent(g('a_lieu')):'')+(g('a_det')?'&details='+encodeURIComponent(g('a_det')):'');return recUri(u);}
+ if(v=='objet'){if(!g('o_nom'))throw'Donne le nom de l\'objet.';let t='🏷️ '+g('o_nom');
+  if(g('o_ach'))t+='\nAchat : '+dfr(g('o_ach'))+(g('o_mag')?' ('+g('o_mag')+')':'');else if(g('o_mag'))t+='\nMagasin : '+g('o_mag');
+  if(g('o_prix'))t+='\nPrix : '+g('o_prix');if(g('o_gar'))t+='\nGarantie jusqu\'au '+dfr(g('o_gar'));if(g('o_ser'))t+='\nN° de série : '+g('o_ser');
+  if(g('o_not'))t+='\n'+$('o_not').value.trim();let u=g('o_url');if(u&&!/^[a-z]+:/i.test(u))u='https://'+u;return plusieurs([recTexte(t),u?recUri(u):null]);}
+ if(v=='ice'){if(!g('i_nom')&&!g('i_ptel'))throw'Donne au moins un nom ou un numéro.';let t='🆘 URGENCE';if(g('i_nom'))t+='\n'+g('i_nom');
+  if(g('i_pnom')||g('i_ptel'))t+='\nPrévenir : '+(g('i_pnom')+' '+g('i_ptel')).trim();if(g('i_inf'))t+='\n'+$('i_inf').value.trim();
+  return plusieurs([recTexte(t),g('i_ptel')?recUri('tel:'+g('i_ptel').replace(/\s/g,'')):null]);}
+ if(v=='route'){if(!g('r_adr'))throw'Donne une adresse.';return recUri('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(g('r_adr'))+'&travelmode='+$('r_mode').value);}
+ if(v=='appli'){let k=g('p_pkg');if(!/^[a-zA-Z][\w]*(\.[\w]+)+$/.test(k))throw'Nom de paquet invalide (ex. com.whatsapp).';return rec(4,'android.com:pkg',enc(k));}
+ if(v=='ios'){if(!g('s_nom'))throw'Donne le nom du raccourci.';return recUri('shortcuts://run-shortcut?name='+encodeURIComponent(g('s_nom')));}
+ return null;}
 const toHex=a=>a.map(b=>(b<16?'0':'')+b.toString(16).toUpperCase()).join('');
 const fromHex=h=>{let a=[];for(let i=0;i+1<h.length;i+=2)a.push(parseInt(h.substr(i,2),16));return a;};
 function champs(){document.querySelectorAll('.f').forEach(d=>d.style.display='none');$('f_'+$('nt').value).style.display='';taille();}
-function taille(){try{let n=message().length+3;$('taille').textContent='Taille : '+n+' octets · capacité : NTAG213 144, NTAG215 504, NTAG216 888, carte/porte-clés MIFARE 720';}
+function taille(){try{let n=message().length+(message().length>254?5:3);const C=[['NTAG213',137],['NTAG215',496],['NTAG216',868],['carte/porte-clés MIFARE',716]];
+ $('taille').innerHTML='Taille : <b>'+n+' octets</b> · '+C.map(([t,c])=>(n<=c?'✅ ':'❌ ')+t).join(' · ')+(n>868?'<br>⚠️ Trop long pour tous les tags : raccourcis, ou mets un lien vers une page qui contient tout le texte.':'');}
  catch(e){$('taille').textContent='';}}
 function msgT(t,c){$('msgT').textContent=t;$('msgT').className=c;}
 function msgE(t,c){$('msgE').textContent=t;$('msgE').className=c;}
@@ -313,9 +365,13 @@ function wscLire(p){let o={},rd=(q)=>{for(let j=0;j+4<=q.length;){let id=(q[j]<<
  if(id==0x100E)rd(v);else if(id==0x1045)o.ssid=dec(v);else if(id==0x1027)o.pass=dec(v);j+=4+l;}};rd(p);return o;}
 function decrire(r){
  if(r.tnf==1&&r.type=='U'){let u=(PRE[r.p[0]]||'')+dec(r.p.slice(1));
+  if(u.startsWith('https://calendar.google.com'))return '📅 Événement : '+esc(decodeURIComponent((u.match(/text=([^&]*)/)||['',''])[1]))+' · '+esc((u.match(/dates=([^&]*)/)||['',''])[1]);
+  if(u.startsWith('https://www.google.com/maps/dir'))return '🧭 Itinéraire : '+esc(decodeURIComponent((u.match(/destination=([^&]*)/)||['',''])[1]));
+  if(u.startsWith('shortcuts://'))return '⚡ Raccourci iPhone : '+esc(decodeURIComponent((u.match(/name=([^&]*)/)||['',''])[1]));
   let ic=u.startsWith('tel:')?'📞 Appel : ':u.startsWith('sms:')?'✉️ SMS : ':u.startsWith('mailto:')?'📧 E-mail : ':u.startsWith('geo:')?'📍 Lieu : ':'🔗 Lien : ';
   return ic+(u.startsWith('http')?'<a href="'+esc(u)+'" target="_blank">'+esc(u)+'</a>':esc(decodeURIComponent(u)));}
- if(r.tnf==1&&r.type=='T')return '📝 Texte : '+esc(dec(r.p.slice(1+(r.p[0]&0x3F))));
+ if(r.tnf==1&&r.type=='T')return '📝 Texte : '+esc(dec(r.p.slice(1+(r.p[0]&0x3F)))).replace(/\n/g,'<br>');
+ if(r.tnf==4&&r.type=='android.com:pkg')return '📱 Ouvre l\'appli Android : '+esc(dec(r.p));
  if(r.tnf==2&&r.type=='application/vnd.wfa.wsc'){let w=wscLire(r.p);return '📶 Wi-Fi : <b>'+esc(w.ssid||'?')+'</b>'+(w.pass?' · mot de passe : '+esc(w.pass):' · ouvert');}
  if(r.tnf==2&&r.type=='text/vcard')return '👤 Contact :<br>'+esc(dec(r.p)).replace(/\r?\n/g,'<br>');
  return '📦 '+esc(r.type||'données')+' ('+r.p.length+' octets)';}
