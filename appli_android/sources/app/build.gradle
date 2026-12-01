@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'io.jcharles.bobinesk2'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.jcharles.bobinesk2'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    // clé fixe : les nouvelles versions s'installent par-dessus l'ancienne
+    signingConfigs { cle { storeFile file('cle_appli.jks'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.cle } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}

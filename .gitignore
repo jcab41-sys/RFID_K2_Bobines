@@ -1,0 +1,4 @@
+build/
+.gradle/
+local.properties
+app/cle_appli.jks
