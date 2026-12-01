@@ -62,7 +62,7 @@
                STK|uid|code|couleur|poids|fourn|état|date|nom ... STKEND|version   STV|version (stock modifié)   SD|1 ou 0|Mo total|Mo utilisés|lignes historique
 */
 
-#define VERSION_PROG "1 déc. 2026 · 19h45"   // affichée sur la page web, l'écran Infos et le moniteur série
+#define VERSION_PROG "1 déc. 2026 · 20h05"   // affichée sur la page web, l'écran Infos et le moniteur série
 #include "types_rfid.h"
 #include "icone.h"          // icône de l'appli (écran d'accueil du téléphone)
 #include <WiFi.h>
@@ -1183,7 +1183,12 @@ String ulEcrire(const uint8_t* msg, int len) {    // "" = OK, sinon message d'er
 // Authentifie un secteur en essayant les clés courantes. Retourne false si aucune ne marche.
 // clé qui a marché pour chaque secteur du dernier tag (on la réessaie en premier : moins d'échecs radio)
 String cacheUid; int8_t cacheEssai[16];
-bool authSecteur(uint8_t sect, bool ecriture) {
+// saut : nombre de clés qui ouvrent le secteur à ignorer (une clé peut ouvrir en lecture seule :
+// l'écriture répond alors NAK, et on réessaie avec la clé suivante)
+int dernierEssai = -1;
+bool authSecteurN(uint8_t sect, bool ecriture, int saut);
+bool authSecteur(uint8_t sect, bool ecriture) { return authSecteurN(sect, ecriture, 0); }
+bool authSecteurN(uint8_t sect, bool ecriture, int saut) {
   uint8_t tr = sect * 4 + 3;
   MFRC522::MIFARE_Key k, kd;
   deriveKey(kd);                                   // clé des tags de bobines K2
@@ -1192,7 +1197,8 @@ bool authSecteur(uint8_t sect, bool ecriture) {
   const Essai lecture[]  = { {MFRC522::PICC_CMD_MF_AUTH_KEY_A, K_FF}, {MFRC522::PICC_CMD_MF_AUTH_KEY_A, K_NDEF},
                              {MFRC522::PICC_CMD_MF_AUTH_KEY_A, K_MAD}, {MFRC522::PICC_CMD_MF_AUTH_KEY_A, nullptr},
                              {MFRC522::PICC_CMD_MF_AUTH_KEY_B, K_FF} };
-  const Essai ecrit[]    = { {MFRC522::PICC_CMD_MF_AUTH_KEY_A, K_FF}, {MFRC522::PICC_CMD_MF_AUTH_KEY_B, K_FF},
+  // écriture : clé B d'abord (sur un tag NFC formaté, la clé A ne permet que de lire)
+  const Essai ecrit[]    = { {MFRC522::PICC_CMD_MF_AUTH_KEY_B, K_FF}, {MFRC522::PICC_CMD_MF_AUTH_KEY_A, K_FF},
                              {MFRC522::PICC_CMD_MF_AUTH_KEY_A, nullptr}, {MFRC522::PICC_CMD_MF_AUTH_KEY_B, nullptr},
                              {MFRC522::PICC_CMD_MF_AUTH_KEY_A, K_MAD}, {MFRC522::PICC_CMD_MF_AUTH_KEY_A, K_NDEF} };
   const Essai* l = ecriture ? ecrit : lecture; int n = ecriture ? 6 : 5;
@@ -1206,7 +1212,10 @@ bool authSecteur(uint8_t sect, bool ecriture) {
     if (l[i].key) memcpy(k.keyByte, l[i].key, 6); else k = kd;
     for (int r = 0; r < 2; r++) {                   // 2 tentatives par clé (liaison radio parfois faible)
       MFRC522::StatusCode st = rfid.PCD_Authenticate(l[i].cmd, tr, &k, &rfid.uid);
-      if (st == MFRC522::STATUS_OK) { if (ecriture) cacheEssai[sect] = i; return true; }
+      if (st == MFRC522::STATUS_OK) {
+        if (saut > 0) { saut--; reselect(); break; }  // clé déjà essayée sans droit d'écriture : suivante
+        dernierEssai = i; return true;
+      }
       Serial.printf("Secteur %u, clé %d : %s\n", sect, i, (const char*)rfid.GetStatusCodeName(st));
       reselect();
       if (st != MFRC522::STATUS_TIMEOUT) break;     // clé refusée nettement : inutile d'insister
@@ -1242,6 +1251,20 @@ bool mcLireNdef(int& cap, bool& bobineK2) {
   }
   return trouverNdef(zone, lu, nbuf, nlen);
 }
+// écrit nb blocs d'un secteur ; si une clé n'a que le droit de lecture (NAK), on essaie les autres
+bool ecrireSecteur(uint8_t s, const uint8_t* blocs, uint8_t premier, uint8_t nb, String& err) {
+  for (int saut = 0; saut < 6; saut++) {
+    if (saut) reselect();
+    if (!authSecteurN(s, true, saut)) { err = saut ? "Secteur " + String(s) + " protégé en écriture (clé inconnue)" : "Carte protégée (secteur " + String(s) + ")"; return false; }
+    bool ok = true;
+    for (uint8_t b = 0; b < nb && ok; b++) {
+      MFRC522::StatusCode st = rfid.MIFARE_Write(s * 4 + premier + b, (byte*)(blocs + b * 16), 16);
+      if (st != MFRC522::STATUS_OK) { ok = false; Serial.printf("Secteur %u bloc %u (clé %d) : %s\n", s, premier + b, dernierEssai, (const char*)rfid.GetStatusCodeName(st)); }
+    }
+    if (ok) { cacheEssai[s] = dernierEssai; return true; }
+  }
+  err = "Secteur " + String(s) + " protégé en écriture"; return false;
+}
 String mcEcrireTrailer(uint8_t sect, const uint8_t* keyA, const uint8_t ac[4]) {
   uint8_t t[16]; memcpy(t, keyA, 6); memcpy(t + 6, ac, 4); memcpy(t + 10, K_FF, 6);
   if (rfid.MIFARE_Write(sect * 4 + 3, t, 16) != MFRC522::STATUS_OK) return "Échec clé secteur " + String(sect);
@@ -1254,42 +1277,33 @@ String mcEcrire(const uint8_t* msg, int len) {
   if (k > (int)sizeof(t)) return "Trop long pour une carte MIFARE (" + String(k) + " / 720 octets)";
   reselect();                                       // départ propre (le tag a peut-être été lu juste avant)
   // Secteur 0 : table MAD (tous les secteurs = NDEF)
-  if (!authSecteur(0, true)) return "Carte protégée (secteur 0)";
   uint8_t m1[16], m2[16];
   m1[1] = 0x01; for (int i = 2; i < 16; i += 2) { m1[i] = 0x03; m1[i + 1] = 0xE1; }
   for (int i = 0; i < 16; i += 2) { m2[i] = 0x03; m2[i + 1] = 0xE1; }
   uint8_t madData[31]; memcpy(madData, m1 + 1, 15); memcpy(madData + 15, m2, 16);
   m1[0] = crcMad(madData, 31);
-  if (rfid.MIFARE_Write(1, m1, 16) != MFRC522::STATUS_OK || rfid.MIFARE_Write(2, m2, 16) != MFRC522::STATUS_OK) return "Échec écriture MAD";
+  uint8_t mad[32]; memcpy(mad, m1, 16); memcpy(mad + 16, m2, 16);
+  String err; if (!ecrireSecteur(0, mad, 1, 2, err)) return err;
   const uint8_t acMad[4] = {0x78, 0x77, 0x88, 0xC1}, acNdef[4] = {0x7F, 0x07, 0x88, 0x40};
   String e = mcEcrireTrailer(0, K_MAD, acMad); if (e.length()) return e;
   // Secteurs 1 à 15 : données NDEF
   for (uint8_t s = 1; s < 16; s++) {
-    if (!authSecteur(s, true)) return "Carte protégée (secteur " + String(s) + ")";
-    for (uint8_t b = 0; b < 3; b++) {
-      MFRC522::StatusCode st = rfid.MIFARE_Write(s * 4 + b, t + ((s - 1) * 3 + b) * 16, 16);
-      if (st != MFRC522::STATUS_OK) { Serial.printf("Écriture secteur %u bloc %u : %s\n", s, b, (const char*)rfid.GetStatusCodeName(st)); return "Échec écriture secteur " + String(s) + " : tag bien posé ?"; }
-    }
+    if (!ecrireSecteur(s, t + (s - 1) * 48, 0, 3, err)) return err;
     e = mcEcrireTrailer(s, K_NDEF, acNdef); if (e.length()) return e;
   }
   return "";
 }
 String mcEffacer() {
   const uint8_t acUsine[4] = {0xFF, 0x07, 0x80, 0x69};
-  uint8_t zero[16] = {0}; int echecs = 0; String liste;
+  uint8_t zero[48] = {0}; int echecs = 0; String liste;
   reselect();                                       // tag remis à zéro : départ propre
   for (uint8_t s = 0; s < 16; s++) {
     bool fait = false;
     for (int essai = 0; essai < 3 && !fait; essai++) {   // 3 tentatives par secteur (liaison radio parfois faible)
       if (essai) { reselect(); rfid.PCD_SetAntennaGain(essai == 1 ? MFRC522::RxGain_18dB : MFRC522::RxGain_33dB); }
-      if (!authSecteur(s, true)) { Serial.printf("Effacement secteur %u : clé inconnue\n", s); continue; }
-      bool okBlocs = true;
-      for (uint8_t b = (s == 0 ? 1 : 0); b < 3 && okBlocs; b++) {
-        MFRC522::StatusCode st = rfid.MIFARE_Write(s * 4 + b, zero, 16);
-        if (st != MFRC522::STATUS_OK) { okBlocs = false; Serial.printf("Effacement secteur %u bloc %u : %s\n", s, b, (const char*)rfid.GetStatusCodeName(st)); }
-      }
-      // on ne touche au bloc des clés que si la liaison est bonne (une écriture coupée peut bloquer le secteur)
-      if (!okBlocs) continue;
+      String err;
+      // on ne touche au bloc des clés que si les données ont bien été écrites (une écriture coupée peut bloquer le secteur)
+      if (!ecrireSecteur(s, zero, s == 0 ? 1 : 0, s == 0 ? 2 : 3, err)) { Serial.println("Effacement : " + err); continue; }
       String e = mcEcrireTrailer(s, K_FF, acUsine);
       if (e.length()) { Serial.println("Effacement : " + e); continue; }
       fait = true;
