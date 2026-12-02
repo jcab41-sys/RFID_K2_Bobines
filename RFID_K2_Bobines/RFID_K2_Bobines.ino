@@ -62,7 +62,7 @@
                STK|uid|code|couleur|poids|fourn|état|date|nom ... STKEND|version   STV|version (stock modifié)   SD|1 ou 0|Mo total|Mo utilisés|lignes historique
 */
 
-#define VERSION_PROG "2 déc. 2026 · 18h45"   // affichée sur la page web, l'écran Infos et le moniteur série
+#define VERSION_PROG "2 déc. 2026 · 19h15"   // affichée sur la page web, l'écran Infos et le moniteur série
 #include "types_rfid.h"
 #include "icone.h"          // icône de l'appli (écran d'accueil du téléphone)
 #include <WiFi.h>
@@ -931,7 +931,7 @@ void touch();
 bool silence = false;                      // true pendant le test de réception (pas de journal à chaque essai)
 const byte GAINS[] = {MFRC522::RxGain_18dB, MFRC522::RxGain_23dB, MFRC522::RxGain_33dB, MFRC522::RxGain_38dB, MFRC522::RxGain_43dB, MFRC522::RxGain_48dB};
 const int GAINS_DB[] = {18, 23, 33, 38, 43, 48};
-// Test de réception : pour chaque gain, 15 essais « détecter le tag + ouvrir + lire un bloc »
+// Test de réception : pour chaque gain, 15 essais « réveiller le tag + le sélectionner » (sans clé)
 String testReception() {
   String j = "{\"g\":[";
   String uid, type;
@@ -939,16 +939,22 @@ String testReception() {
   for (int gi = 0; gi < 6; gi++) {
     rfid.PCD_SetAntennaGain(GAINS[gi]);
     int ok = 0, vu = 0; uint32_t total = 0;
+    // test purement radio (sans clé) : réveil du tag (WUPA), puis sélection complète (anticollision + SELECT)
+    rfid.PCD_StopCrypto1(); rfid.PCD_AntennaOff(); delay(20); rfid.PCD_AntennaOn(); delay(20);
     for (int n = 0; n < 15; n++) {
       uint32_t t0 = millis();
-      if (!findCard(true)) continue;
-      vu++;
-      uid = uidStr(); type = rfid.PICC_GetTypeName(rfid.PICC_GetType(rfid.uid.sak));
-      byte buf[18]; byte len = sizeof(buf); bool lu;
-      if (rfid.PICC_GetType(rfid.uid.sak) == MFRC522::PICC_TYPE_MIFARE_UL) lu = rfid.MIFARE_Read(4, buf, &len) == MFRC522::STATUS_OK;
-      else lu = authSecteur(1, false) && rfid.MIFARE_Read(4, buf, &len) == MFRC522::STATUS_OK;
-      rfid.PCD_StopCrypto1();
-      if (lu) { ok++; total += millis() - t0; }
+      byte atqa[2]; byte taille = sizeof(atqa);
+      bool repond = false;
+      for (int r = 0; r < 2 && !repond; r++) repond = rfid.PICC_WakeupA(atqa, &taille) == MFRC522::STATUS_OK;
+      if (repond) {
+        vu++;
+        if (rfid.PICC_Select(&rfid.uid) == MFRC522::STATUS_OK) {
+          ok++; total += millis() - t0;
+          uid = uidStr(); type = rfid.PICC_GetTypeName(rfid.PICC_GetType(rfid.uid.sak));
+        }
+        rfid.PICC_HaltA();                          // le tag se rendort : l'essai suivant doit le réveiller à nouveau
+      }
+      delay(10);
       touch();
     }
     j += String(gi ? "," : "") + "{\"db\":" + String(GAINS_DB[gi]) + ",\"vu\":" + String(vu) + ",\"ok\":" + String(ok) + ",\"ms\":" + String(ok ? total / ok : 0) + "}";

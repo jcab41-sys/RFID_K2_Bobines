@@ -44,7 +44,7 @@ textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #444;backgrou
 .bob .n{flex:1}.bob small{color:#99a}.bob select{width:auto;padding:5px;font-size:13px}.bob button{padding:6px 9px;font-size:13px}
 .bas{background:#3a2a1a}
 </style></head><body>
-<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 2 déc. 2026 · 18h45</small></h1>
+<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 2 déc. 2026 · 19h15</small></h1>
 <div class="st" id="conn">Connexion…</div>
 <button class="big b" id="btBtn" style="display:none" onclick="bleConnect()">Se connecter en Bluetooth</button>
 <div class="tabs"><button id="tabK2" class="tab on" onclick="setPart('k2',1)">🧵 Imprimante K2</button>
@@ -242,7 +242,7 @@ Les tags Wi-Fi ne sont reconnus que par Android.</small>
 
 <div class="c" id="rxBox"><h2>📡 Réception du lecteur</h2>
 <small>Pose un tag (carte ou porte-clés) bien à plat au centre du lecteur et ne le bouge plus, puis lance le test (environ 30 s).
-Le boîtier essaie 15 fois de lire le tag avec chaque réglage de gain. Refais le test après une modification (ferrite, condensateur…) pour comparer.</small>
+Le boîtier réveille et interroge le tag 15 fois avec chaque réglage de gain (sans clé : tous les tags marchent). Refais le test après une modification (ferrite, condensateur…) pour comparer.</small>
 <button class="big b" onclick="rxTest()">📡 Tester la réception</button>
 <div id="rxRes"></div>
 <label>Gain utilisé normalement</label><select id="rxGain" onchange="fetch('/api/rxgain?db='+this.value).then(()=>msg('Gain enregistré : '+this.value+' dB','ok'))">
@@ -525,14 +525,14 @@ async function ficheOk(u){let b=STOCK.find(x=>x.u==u);if(!b)return;let g=Math.ma
  if(s!=b.s&&!(g==0&&s==2))await api.stockSet(u,s);
  FICHE='';$('fiche').style.display='none';msg('Bobine enregistrée.','ok');api.stock();}
 /* ---- Test de réception ---- */
-function rxTable(j,av){let h='<table class="stk" style="margin-top:8px"><tr><th>Gain</th><th class="nb">Tag vu</th><th class="nb">Lu</th><th class="nb">Temps</th>'+(av?'<th class="nb">Avant</th>':'')+'</tr>';
+function rxTable(j,av){let h='<table class="stk" style="margin-top:8px"><tr><th>Gain</th><th class="nb">Répond</th><th class="nb">Échange OK</th><th class="nb">Temps</th>'+(av?'<th class="nb">Avant</th>':'')+'</tr>';
  j.g.forEach((g,i)=>{let p=av&&av.g[i];let c=g.ok==15?'#4caf50':g.ok>=10?'#ffb067':'#e74c3c';
   h+='<tr'+(g.db==j.normal?' style="font-weight:bold"':'')+'><td>'+g.db+' dB'+(g.db==j.normal?' (actuel)':'')+'</td><td class="nb">'+g.vu+'/15</td><td class="nb" style="color:'+c+'">'+g.ok+'/15</td><td class="nb">'+(g.ok?g.ms+' ms':'–')+'</td>'+
   (av?'<td class="nb">'+(p?p.ok+'/15':'–')+'</td>':'')+'</tr>';});
  return h+'</table><small>'+esc(j.type||'')+' · UID '+esc(j.uid||'?')+(av?' · « Avant » = test du '+esc(av.date):'')+'</small>';}
 function rxTest(){$('rxRes').innerHTML='<div class="wait" style="padding:10px">Test en cours… ne bouge pas le tag (environ 30 s).</div>';
  let av=null;try{av=JSON.parse(localStorage.getItem('rxAvant')||'null')}catch(e){}
- fetch('/api/rxtest').then(r=>r.json()).then(j=>{if(!j.uid){$('rxRes').innerHTML='<div class="err" style="padding:10px">Aucun tag détecté : pose-le au centre du lecteur.</div>';return;}
+ fetch('/api/rxtest').then(r=>r.json()).then(j=>{if(!j.uid&&!j.g.some(g=>g.vu)){$('rxRes').innerHTML='<div class="err" style="padding:10px">Aucun tag détecté : pose-le au centre du lecteur.</div>';return;}
   $('rxRes').innerHTML=rxTable(j,av&&av.uid==j.uid?av:null);$('rxGain').value=j.normal;
   j.date=new Date().toLocaleString('fr-FR');try{localStorage.setItem('rxAvant',JSON.stringify(j))}catch(e){}}).catch(()=>$('rxRes').innerHTML='<div class="err" style="padding:10px">Erreur réseau</div>');}
 /* ---- CFS de la K2 ---- */
