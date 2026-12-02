@@ -62,7 +62,7 @@
                STK|uid|code|couleur|poids|fourn|état|date|nom ... STKEND|version   STV|version (stock modifié)   SD|1 ou 0|Mo total|Mo utilisés|lignes historique
 */
 
-#define VERSION_PROG "1 déc. 2026 · 20h05"   // affichée sur la page web, l'écran Infos et le moniteur série
+#define VERSION_PROG "2 déc. 2026 · 18h45"   // affichée sur la page web, l'écran Infos et le moniteur série
 #include "types_rfid.h"
 #include "icone.h"          // icône de l'appli (écran d'accueil du téléphone)
 #include <WiFi.h>
@@ -924,6 +924,41 @@ String uidStr() {
   s.toUpperCase(); return s;
 }
 // Cherche un tag. wake=true réveille aussi un tag resté posé (déjà lu).
+byte gainNormal = MFRC522::RxGain_23dB;   // gain de réception du RC522 (réglable sur la page)
+bool authSecteur(uint8_t sect, bool ecriture);
+bool findCard(bool wake);
+void touch();
+bool silence = false;                      // true pendant le test de réception (pas de journal à chaque essai)
+const byte GAINS[] = {MFRC522::RxGain_18dB, MFRC522::RxGain_23dB, MFRC522::RxGain_33dB, MFRC522::RxGain_38dB, MFRC522::RxGain_43dB, MFRC522::RxGain_48dB};
+const int GAINS_DB[] = {18, 23, 33, 38, 43, 48};
+// Test de réception : pour chaque gain, 15 essais « détecter le tag + ouvrir + lire un bloc »
+String testReception() {
+  String j = "{\"g\":[";
+  String uid, type;
+  silence = true;
+  for (int gi = 0; gi < 6; gi++) {
+    rfid.PCD_SetAntennaGain(GAINS[gi]);
+    int ok = 0, vu = 0; uint32_t total = 0;
+    for (int n = 0; n < 15; n++) {
+      uint32_t t0 = millis();
+      if (!findCard(true)) continue;
+      vu++;
+      uid = uidStr(); type = rfid.PICC_GetTypeName(rfid.PICC_GetType(rfid.uid.sak));
+      byte buf[18]; byte len = sizeof(buf); bool lu;
+      if (rfid.PICC_GetType(rfid.uid.sak) == MFRC522::PICC_TYPE_MIFARE_UL) lu = rfid.MIFARE_Read(4, buf, &len) == MFRC522::STATUS_OK;
+      else lu = authSecteur(1, false) && rfid.MIFARE_Read(4, buf, &len) == MFRC522::STATUS_OK;
+      rfid.PCD_StopCrypto1();
+      if (lu) { ok++; total += millis() - t0; }
+      touch();
+    }
+    j += String(gi ? "," : "") + "{\"db\":" + String(GAINS_DB[gi]) + ",\"vu\":" + String(vu) + ",\"ok\":" + String(ok) + ",\"ms\":" + String(ok ? total / ok : 0) + "}";
+    Serial.printf("Test réception %d dB : tag vu %d/15, lu %d/15\n", GAINS_DB[gi], vu, ok);
+  }
+  silence = false;
+  rfid.PCD_SetAntennaGain(gainNormal);
+  int gn = 23; for (int i = 0; i < 6; i++) if (GAINS[i] == gainNormal) gn = GAINS_DB[i];
+  return j + "],\"uid\":\"" + uid + "\",\"type\":\"" + jsonEsc(type) + "\",\"normal\":" + String(gn) + "}";
+}
 bool findCard(bool wake) {
   if (!wake) return rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial();
   // Tag peut-être déjà posé (déjà lu, donc en pause) : on coupe le champ radio un instant,
@@ -1038,8 +1073,8 @@ void writeCard() {
   struct Essai { byte cmd; const uint8_t* key; } essais[] = { {cmd0, cle0}, {B, k.keyByte}, {B, FF6}, {A, FF6} };
   String err; bool ok = false;
   // L'écriture demande plus d'énergie au tag que la lecture : on essaie plusieurs réglages du lecteur.
-  const byte gains[] = {MFRC522::RxGain_23dB, MFRC522::RxGain_18dB, MFRC522::RxGain_33dB, MFRC522::RxGain_23dB};
-  const char* gNom[] = {"23 dB", "18 dB", "33 dB", "23 dB"};
+  const byte gains[] = {gainNormal, MFRC522::RxGain_23dB, MFRC522::RxGain_18dB, MFRC522::RxGain_33dB};
+  const char* gNom[] = {"normal", "23 dB", "18 dB", "33 dB"};
   for (int g = 0; g < 4 && !ok; g++) {
     rfid.PCD_SetAntennaGain(gains[g]);
     for (int i = 0; i < 4 && !ok; i++)
@@ -1050,7 +1085,7 @@ void writeCard() {
         Serial.printf("Écriture (gain %s, clé %d) : %s\n", gNom[g], i, ok ? "OK" : err.c_str());
       }
   }
-  rfid.PCD_SetAntennaGain(MFRC522::RxGain_23dB);   // retour au réglage normal
+  rfid.PCD_SetAntennaGain(gainNormal);   // retour au réglage normal
   if (!ok) {
     endCard();
     Serial.println("Écriture impossible : " + err);
@@ -1216,7 +1251,7 @@ bool authSecteurN(uint8_t sect, bool ecriture, int saut) {
         if (saut > 0) { saut--; reselect(); break; }  // clé déjà essayée sans droit d'écriture : suivante
         dernierEssai = i; return true;
       }
-      Serial.printf("Secteur %u, clé %d : %s\n", sect, i, (const char*)rfid.GetStatusCodeName(st));
+      if (!silence) Serial.printf("Secteur %u, clé %d : %s\n", sect, i, (const char*)rfid.GetStatusCodeName(st));
       reselect();
       if (st != MFRC522::STATUS_TIMEOUT) break;     // clé refusée nettement : inutile d'insister
     }
@@ -1308,7 +1343,7 @@ String mcEffacer() {
       if (e.length()) { Serial.println("Effacement : " + e); continue; }
       fait = true;
     }
-    rfid.PCD_SetAntennaGain(MFRC522::RxGain_23dB);
+    rfid.PCD_SetAntennaGain(gainNormal);
     if (!fait) { echecs++; liste += (liste.length() ? "," : "") + String(s); }
   }
   Serial.printf("Effacement terminé : %d secteur(s) en échec\n", echecs);
@@ -2309,6 +2344,12 @@ void webBegin() {
   server.on("/api/cfsbrut", []() { server.send(200, "application/json", cfsDernierBrut.length() ? cfsDernierBrut : String("{}")); });
   server.on("/api/cfsnow", []() { cfsDemande = true; sendJson("{\"ok\":true}"); });
   server.on("/api/cfsfind", []() { cfsChercher = true; cfsErreur = "recherche de la K2 sur le réseau…"; sendJson("{\"ok\":true}"); });
+  server.on("/api/rxtest", []() { sendJson(testReception()); });
+  server.on("/api/rxgain", []() {             // gain de réception choisi (dB)
+    int db = server.arg("db").toInt();
+    for (int i = 0; i < 6; i++) if (GAINS_DB[i] == db) { gainNormal = GAINS[i]; prefs.putUChar("rxgain", gainNormal); rfid.PCD_SetAntennaGain(gainNormal); }
+    sendJson("{\"ok\":true}");
+  });
   server.on("/api/ble", []() {               // Bluetooth marche / arrêt (pris en compte au redémarrage)
     prefs.putBool("bleon", server.arg("on") == "1"); sendJson("{\"ok\":true}");
     delay(300); ESP.restart();
@@ -2480,7 +2521,8 @@ void setup() {
   oled.setFont(u8g2_font_helvB14_tf); oled.setColor(C_ORANGE); centre("RFID K2", 56);
   oled.setFont(u8g2_font_6x12_tf); oled.setColor(C_GRIS_C); centre("Connexion Wi-Fi...", 80); oled.sendBuffer();
   rfid.PCD_Init();
-  rfid.PCD_SetAntennaGain(MFRC522::RxGain_23dB);   // gain bas : seul réglage où lecture ET écriture marchent (test du 01/12)
+  gainNormal = prefs.getUChar("rxgain", MFRC522::RxGain_23dB);   // 23 dB par défaut : seul réglage fiable au test du 01/12
+  rfid.PCD_SetAntennaGain(gainNormal);
   Serial.println("Programme RFID K2 du " VERSION_PROG);
   Serial.printf("RC522 version : 0x%02X\n", rfid.PCD_ReadRegister(MFRC522::VersionReg));
   // Bluetooth EN PREMIER : il a besoin d'un gros bloc de mémoire d'un seul tenant.
