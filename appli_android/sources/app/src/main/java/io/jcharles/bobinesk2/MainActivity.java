@@ -1,7 +1,10 @@
 package io.jcharles.bobinesk2;
 
-// Appli « Bobines K2 » : affiche la page du lecteur RFID K2 et prévient quand une bobine est presque vide.
-// Le boîtier est trouvé tout seul sur le Wi-Fi de la maison (mDNS), sinon on tape son adresse IP.
+// Appli « Bobines K2 » : la page du lecteur RFID K2 est rangée DANS l'appli.
+// Lecteur allumé : la page lui parle sur le Wi-Fi de la maison (il est trouvé tout seul, mDNS).
+// Lecteur éteint : on peut quand même modifier le stock et la bibliothèque ; les changements
+// partent vers le lecteur dès qu'il répond (file d'attente gérée par la page).
+// Notifications « bobine presque vide » : voir AlerteJob.
 
 import android.Manifest;
 import android.app.Activity;
@@ -11,7 +14,6 @@ import android.app.job.JobScheduler;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -22,65 +24,84 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
-import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.io.FileInputStream;
 
 public class MainActivity extends Activity {
     static final String PREFS = "bobines";
     static final int JOB_ID = 42;
     private static final int CHOIX_FICHIER = 7;
+    private static final String ORIGINE = "http://bobines.app/";   // adresse « maison » de la page (garde les données du téléphone)
 
     private WebView web;
-    private LinearLayout ecranConnexion;
-    private TextView etat;
-    private EditText champIp;
     private NsdManager nsd;
     private NsdManager.DiscoveryListener ecoute;
     private ValueCallback<Uri[]> retourFichier;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private boolean pageOk = false;
 
     static String adresse(Context c) {
         return c.getSharedPreferences(PREFS, MODE_PRIVATE).getString("ip", "192.168.1.83");
+    }
+
+    // ---- ce que la page peut demander à l'appli ----
+    class Pont {
+        @JavascriptInterface public void setIp(String ip) {
+            ip = ip.replace("http://", "").replace("/", "").trim();
+            if (ip.isEmpty()) return;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("ip", ip).apply();
+            final String js = "window.BOITIER='http://" + ip + "';";
+            ui.post(() -> web.evaluateJavascript(js, null));
+        }
+        // nouvelle version de la page envoyée par le lecteur : gardée pour le prochain lancement
+        @JavascriptInterface public void majPage(String html) {
+            if (html == null || !html.contains("BobinesK2App") || html.length() < 10000) return;
+            try (FileOutputStream f = new FileOutputStream(new File(getFilesDir(), "page.html"))) {
+                f.write(html.getBytes(StandardCharsets.UTF_8));
+                ui.post(() -> Toast.makeText(MainActivity.this, "Page mise à jour : elle sera utilisée au prochain lancement", Toast.LENGTH_SHORT).show());
+            } catch (Exception ignore) { }
+        }
+    }
+
+    private String lirePage() {
+        try {
+            File f = new File(getFilesDir(), "page.html");
+            InputStream in = f.exists() ? new FileInputStream(f) : getAssets().open("page.html");
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n);
+            in.close();
+            return o.toString("UTF-8");
+        } catch (Exception e) {
+            return "<html><body style='background:#1d1f24;color:#eee'>Page introuvable dans l'appli.</body></html>";
+        }
     }
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().setStatusBarColor(Color.parseColor("#1d1f24"));
-        FrameLayout racine = new FrameLayout(this);
-        racine.setBackgroundColor(Color.parseColor("#1d1f24"));
 
-        // ---- la page du boîtier ----
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);           // la page retient la vue, le tri…
-        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        s.setDomStorageEnabled(true);           // copie du stock, file d'attente, réglages de la page
+        s.setUserAgentString(s.getUserAgentString() + " BobinesK2App");
         web.setBackgroundColor(Color.parseColor("#1d1f24"));
-        web.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView v, String url) {
-                if (!url.startsWith("about:")) { pageOk = true; ecranConnexion.setVisibility(View.GONE); }
-            }
-            @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) { pageOk = false; montrerConnexion("Boîtier introuvable à l'adresse " + adresse(MainActivity.this) + ".\nIl est peut-être en veille : appuie sur son joystick."); }
-            }
-        });
+        web.addJavascriptInterface(new Pont(), "AppBobines");
+        web.setWebViewClient(new WebViewClient());
         web.setWebChromeClient(new WebChromeClient() {
             // boutons « Importer (Excel) » et « Envoyer un fichier » de la page
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
@@ -103,49 +124,17 @@ public class MainActivity extends Activity {
                 r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, nom);
                 ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
                 Toast.makeText(this, "Téléchargement : " + nom, Toast.LENGTH_SHORT).show();
-            } catch (Exception ex) { Toast.makeText(this, "Téléchargement impossible", Toast.LENGTH_SHORT).show(); }
+            } catch (Exception ex) { Toast.makeText(this, "Téléchargement impossible (lecteur éteint ?)", Toast.LENGTH_SHORT).show(); }
         });
-        racine.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(web);
 
-        // ---- écran « connexion au boîtier » ----
-        ecranConnexion = new LinearLayout(this);
-        ecranConnexion.setOrientation(LinearLayout.VERTICAL);
-        ecranConnexion.setGravity(Gravity.CENTER_HORIZONTAL);
-        ecranConnexion.setBackgroundColor(Color.parseColor("#1d1f24"));
-        int m = dp(24);
-        ecranConnexion.setPadding(m, dp(60), m, m);
-        TextView titre = texte("Bobines K2", 26, "#ffb067");
-        ecranConnexion.addView(titre);
-        etat = texte("Recherche du boîtier sur le Wi-Fi…", 16, "#eeeeee");
-        etat.setPadding(0, dp(18), 0, dp(18));
-        ecranConnexion.addView(etat);
-        ecranConnexion.addView(texte("Adresse du boîtier (affichée sur son écran Infos)", 14, "#aaaabb"));
-        champIp = new EditText(this);
-        champIp.setText(adresse(this));
-        champIp.setTextColor(Color.WHITE);
-        champIp.setSingleLine(true);
-        ecranConnexion.addView(champIp);
-        Button ok = bouton("Se connecter");
-        ok.setOnClickListener(v -> {
-            String ip = champIp.getText().toString().trim().replace("http://", "").replace("/", "");
-            if (ip.length() > 0) { getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("ip", ip).apply(); charger(); }
-        });
-        ecranConnexion.addView(ok);
-        Button cherche = bouton("Chercher le boîtier");
-        cherche.setOnClickListener(v -> chercher());
-        ecranConnexion.addView(cherche);
-        ecranConnexion.addView(texte("\nLe téléphone doit être sur le Wi-Fi de la maison, et le boîtier allumé (pas en veille).", 14, "#80838c"));
-        racine.addView(ecranConnexion, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        setContentView(racine);
-
-        // notifications (Android 13 et plus : il faut demander)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         AlerteJob.canal(this);
         programmerAlertes(this);
 
-        charger();
+        String html = lirePage().replaceFirst("<script>", "<script>window.BOITIER='http://" + adresse(this) + "';");
+        web.loadDataWithBaseURL(ORIGINE, html, "text/html", "UTF-8", null);
         chercher();
     }
 
@@ -160,18 +149,7 @@ public class MainActivity extends Activity {
         js.schedule(j);
     }
 
-    private void charger() {
-        etat.setText("Connexion à " + adresse(this) + "…");
-        web.loadUrl("http://" + adresse(this) + "/");
-    }
-
-    private void montrerConnexion(String m) {
-        etat.setText(m);
-        champIp.setText(adresse(this));
-        ecranConnexion.setVisibility(View.VISIBLE);
-    }
-
-    // recherche du boîtier « rfid-k2 » sur le réseau (mDNS)
+    // recherche du boîtier « rfid-k2 » sur le réseau (mDNS) : la page reçoit la nouvelle adresse sans recharger
     private void chercher() {
         try {
             arreterRecherche();
@@ -188,19 +166,15 @@ public class MainActivity extends Activity {
                         @Override public void onResolveFailed(NsdServiceInfo s, int e) { }
                         @Override public void onServiceResolved(NsdServiceInfo s) {
                             String ip = s.getHost().getHostAddress();
-                            boolean change = !ip.equals(adresse(MainActivity.this));
                             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("ip", ip).apply();
-                            ui.post(() -> {
-                                Toast.makeText(MainActivity.this, "Boîtier trouvé : " + ip, Toast.LENGTH_SHORT).show();
-                                if (change || !pageOk) charger();
-                            });
+                            ui.post(() -> web.evaluateJavascript("window.BOITIER='http://" + ip + "';", null));
                             ui.post(MainActivity.this::arreterRecherche);
                         }
                     });
                 }
             };
             nsd.discoverServices("_http._tcp.", NsdManager.PROTOCOL_DNS_SD, ecoute);
-            ui.postDelayed(this::arreterRecherche, 15000);
+            ui.postDelayed(this::arreterRecherche, 20000);
         } catch (Exception ignore) { }
     }
 
@@ -212,7 +186,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!pageOk && web != null) charger();
+        chercher();
         AlerteJob.verifierEnFond(this);          // les alertes en attente s'affichent tout de suite
     }
 
@@ -221,8 +195,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (ecranConnexion.getVisibility() != View.VISIBLE && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 
     @Override
@@ -234,24 +207,5 @@ public class MainActivity extends Activity {
             retourFichier = null;
         }
         super.onActivityResult(req, res, data);
-    }
-
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
-
-    private TextView texte(String t, int sp, String couleur) {
-        TextView v = new TextView(this);
-        v.setText(t); v.setTextSize(sp); v.setTextColor(Color.parseColor(couleur));
-        v.setGravity(Gravity.CENTER_HORIZONTAL);
-        return v;
-    }
-
-    private Button bouton(String t) {
-        Button b = new Button(this);
-        b.setText(t);
-        b.setAllCaps(false);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(10);
-        b.setLayoutParams(lp);
-        return b;
     }
 }

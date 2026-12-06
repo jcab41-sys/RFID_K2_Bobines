@@ -1,0 +1,755 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RFID bobines K2</title>
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+<meta name="theme-color" content="#1d1f24"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bobines"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,Arial;background:#1d1f24;color:#eee;margin:0;padding:14px}
+.c{max-width:560px;margin:0 auto 14px;background:#2a2d34;border-radius:14px;padding:16px}
+h1{font-size:21px;margin:0 0 6px}h2{font-size:16px;margin:0 0 10px;color:#ffb067}
+label{display:block;margin:10px 0 4px;color:#aab;font-size:14px}
+select,input{width:100%;padding:9px;border-radius:8px;border:1px solid #444;background:#1d1f24;color:#eee;font-size:15px}
+input[type=color]{height:44px;padding:3px}
+.row{display:flex;gap:10px}.row>div{flex:1}
+button{padding:11px 14px;border:0;border-radius:9px;font-size:15px;cursor:pointer;background:#3b4150;color:#fff}
+.big{width:100%;margin-top:14px;font-size:17px;padding:13px}
+.g{background:#2e8b57}.b{background:#3b5b9a}.r{background:#8e2b2b}
+#msg{margin-top:12px;padding:10px;border-radius:8px;background:#1d1f24;white-space:pre-line;min-height:22px}
+.ok{border-left:5px solid #2e8b57}.err{border-left:5px solid #c0392b}.wait{border-left:5px solid #e6a700}
+.lib{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #383c45}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid #555;flex:none}
+.lib .n{flex:1}.lib small{color:#99a}.lib button{padding:7px 10px;font-size:13px}
+.sel{background:#33394a;border-radius:8px}
+#tag{display:flex;gap:12px;align-items:center}#tagsw{width:54px;height:54px;border-radius:50%;border:3px solid #555;flex:none;background:#000}
+.st{font-size:13px;color:#99a}
+.tabs{display:flex;gap:8px;margin-top:12px}.tab{flex:1;background:#1d1f24;border:2px solid #3b4150}.tab.on{background:#3b4150;border-color:#ffb067}
+textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #444;background:#1d1f24;color:#eee;font-size:15px;font-family:inherit}
+#msgT,#msgE{margin-top:12px;padding:10px;border-radius:8px;background:#1d1f24;white-space:pre-line;min-height:22px}
+.rec{background:#1d1f24;border-radius:8px;padding:10px;margin-top:8px;word-break:break-all}.rec a{color:#7fc3ff}
+.hex{font-family:monospace;font-size:12px;color:#99a;word-break:break-all}
+.stk{width:100%;border-collapse:collapse;font-size:14px}.stk td,.stk th{padding:6px 4px;border-bottom:1px solid #383c45;text-align:left}
+.stk th{color:#aab;font-weight:normal;font-size:12px}.stk .nb{text-align:center;font-weight:bold}
+.tot{display:flex;gap:8px;margin-bottom:10px}.tot div{flex:1;background:#1d1f24;border-radius:10px;padding:8px;text-align:center}
+.tot b{display:block;font-size:22px}.e0{color:#2ecc71}.e1{color:#4fc3f7}.e2{color:#80838c}
+.bob{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #383c45;font-size:14px}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.tuile{background:#1d1f24;border-radius:12px;padding:10px 6px;text-align:center;cursor:pointer;border:2px solid transparent;font-size:12px}
+.tuile.sel{border-color:#ffb067}.tuile .rond{width:62px;height:62px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center}
+.tuile .rond div{width:46px;height:46px;border-radius:50%;border:2px solid #1d1f24}.tuile b{display:block;font-size:13px;margin-top:2px}.tuile small{color:#99a}
+.barre{height:7px;background:#3a3e47;border-radius:4px;overflow:hidden;margin:6px 0}.barre div{height:100%;background:#4caf50}
+#fiche{margin-top:12px;background:#1d1f24;border-radius:12px;padding:12px;display:none}
+.pm{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.pm button{flex:1;min-width:40px;padding:9px 2px}
+.pmq{padding:4px 11px;font-size:16px;font-weight:bold}
+.bob .n{flex:1}.bob small{color:#99a}.bob select{width:auto;padding:5px;font-size:13px}.bob button{padding:6px 9px;font-size:13px}
+.bas{background:#3a2a1a}
+</style></head><body>
+<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 6 déc. 2026 · 17h30</small></h1>
+<div class="st" id="conn">Connexion…</div>
+<div id="horsLigne" class="wait" style="display:none;margin-top:8px"></div>
+<button class="big b" id="btBtn" style="display:none" onclick="bleConnect()">Se connecter en Bluetooth</button>
+<div class="tabs"><button id="tabK2" class="tab on" onclick="setPart('k2',1)">🧵 Imprimante K2</button>
+<button id="tabTags" class="tab" onclick="setPart('tags',1)">🏷️ Tags divers</button></div>
+</div>
+
+<div class="c" id="cfsBox"><h2>🧵 CFS de la K2</h2>
+<div id="cfsSt" class="st">…</div>
+<div id="cfsGrid" class="grille" style="margin-top:8px"></div>
+<details style="margin-top:10px"><summary style="cursor:pointer;color:#aab">Réglages du CFS</summary>
+<label>Adresse IP de la K2 (trouvée toute seule : ne la tape que si la recherche échoue)</label><input id="k2ip" placeholder="automatique">
+<button class="big" onclick="fetch('/api/cfsfind');cfsMsg('Recherche de la K2 sur le réseau…');for(let i=1;i<9;i++)setTimeout(cfsLire,i*5000)">🔎 Chercher la K2</button>
+<label style="color:#eee"><input type="checkbox" id="cfsSync" style="width:auto" checked> Mettre à jour le stock avec les quantités du CFS</label>
+<small>La bobine du stock « en service » de la même couleur (ou déjà rangée dans cette case) reçoit le reste indiqué par la K2.</small>
+<button class="big" onclick="cfsSave()">💾 Enregistrer</button></details>
+<button class="big b" onclick="fetch('/api/cfsnow');cfsMsg('Lecture du CFS…');setTimeout(cfsLire,4000)">🔄 Lire le CFS maintenant</button>
+</div>
+
+<div class="c"><h2>📦 Stock des bobines</h2>
+<div class="tot"><div><b class="e0" id="n0">0</b>en stock</div><div><b class="e1" id="n1">0</b>en service</div><div><b class="e2" id="n2">0</b>vides</div></div>
+<div class="row"><div><label>Alerte si moins de</label><select id="seuil" onchange="seuilSet()"><option value="0">pas d'alerte</option><option value="1">1 bobine</option><option value="2">2 bobines</option><option value="3">3 bobines</option></select></div>
+<div><label>Afficher</label><select id="voir" onchange="showStock()"><option value="0">en stock + en service</option><option value="1">tout (avec les vides)</option></select></div></div>
+<div id="valeur" class="st" style="margin-top:8px"></div>
+<div class="row"><div><label>Emplacement</label><select id="lieu" onchange="LIEU=this.value;showStock()"><option value="*">tous</option></select></div>
+<div><label>Trier par</label><select id="tri" onchange="TRI=this.value;try{localStorage.setItem('tri',TRI)}catch(e){};showStock()">
+<option value="m">matière</option><option value="r">restant (le moins)</option><option value="R">restant (le plus)</option>
+<option value="p">prix</option><option value="d">date (récentes)</option><option value="e">emplacement</option></select></div></div>
+<div class="row"><div><label>Vue</label><select id="vue" onchange="vueSet()"><option value="g">🟠 Grille</option><option value="t">📋 Tableau</option><option value="l">📃 Liste</option></select></div></div>
+<datalist id="lieux"></datalist>
+<div id="stkGrid" class="grille" style="margin-top:10px"></div>
+<table class="stk" id="stkTab" style="margin-top:10px"></table>
+<div id="stkList" style="margin-top:10px"></div>
+<div id="fiche"></div>
+<small class="st">Touche une bobine pour régler son <b>poids restant</b>, son état, son prix… Pour changer le <b>nombre de bobines</b> : vue <b>📋 Tableau</b>, boutons − et +.</small>
+<div class="row" id="stkCsv"><button class="big b" onclick="aller('/stock.csv'">📄 Exporter (Excel)</button>
+<button class="big b" onclick="$('impF').click()">📥 Importer (Excel)</button></div>
+<input type="file" id="impF" accept=".csv,.txt" style="display:none" onchange="importer(this.files[0]);this.value=''">
+<div id="impMsg"></div>
+<small class="st">Chaque tag écrit ajoute une bobine « en stock ». Une bobine déjà taguée, posée sur le lecteur, est ajoutée si elle n'y est pas encore.
+Sur le lecteur : pose la bobine puis pousse le joystick à <b>droite</b> pour passer en stock → en service → vide.</small>
+</div>
+
+<div id="partK2">
+
+<div class="c"><h2>Dernier tag lu</h2>
+<div id="tag"><div id="tagsw"></div><div id="tagtxt">Pose une bobine sur le lecteur…</div></div>
+</div>
+
+
+<div class="c"><h2>Écrire un tag</h2>
+<label>Matière</label>
+<select id="mat" onchange="choixMat()"></select>
+<label>Code matière (6 caractères)</label><input id="fid" maxlength="6" value="101001" onchange="mat.value=MAT[this.value]?this.value:'x'">
+<div class="row"><div><label>Couleur <span id="colNom" style="color:#ffb067"></span></label><input type="color" id="col" value="#ff5f0b" oninput="colNom.textContent='· '+nomCouleur(this.value)"></div>
+<div><label>Poids</label><select id="len"><option value="0330">1 kg</option><option value="0247">750 g</option>
+<option value="0198">600 g</option><option value="0165">500 g</option><option value="0082">250 g</option></select></div></div>
+<div class="row"><div><label>Fournisseur</label><input id="ven" maxlength="4" value="0276"></div>
+<div><label>Nom (bibliothèque)</label><input id="nom" maxlength="20" placeholder="eSun PLA+ rouge"></div></div>
+<div class="row"><button class="big g" onclick="ecrire()">Écrire le tag</button>
+<button class="big" onclick="ajouter()">Ajouter à ma bibliothèque</button></div>
+<div id="msg">Prêt.</div>
+</div>
+
+<div class="c"><h2>Ma bibliothèque</h2><div id="lib">…</div></div>
+
+<div class="c"><h2>Mes matières</h2>
+<small>Pour une marque absente de la liste de la K2. Le tag reçoit le code de la matière de base
+(la K2 la reconnaît) ; la marque, le nom et les températures restent dans le lecteur.</small>
+<div id="umats" style="margin-top:8px">…</div>
+<div class="row"><div><label>Marque</label><input id="ub" maxlength="16" placeholder="Sunlu"></div>
+<div><label>Nom</label><input id="un" maxlength="20" placeholder="PLA Pro"></div></div>
+<label>Matière de base (connue de la K2)</label><select id="uc"></select>
+<div class="row"><div><label>Buse (°C)</label><input id="utb" type="number" min="150" max="350" placeholder="215"></div>
+<div><label>Plateau (°C)</label><input id="utp" type="number" min="0" max="120" placeholder="60"></div></div>
+<button class="big" onclick="uAjout()">Ajouter cette matière</button>
+</div>
+
+</div><!-- fin partie K2 -->
+
+<div id="partTags" style="display:none">
+<div class="c"><h2>Lire un tag</h2>
+<small>Dans cette partie, poser n'importe quel tag (carte, porte-clés, sticker) le lit automatiquement.</small>
+<button class="big b" onclick="api.nread();msgT('Pose le tag sur le lecteur (15 s)…','wait')">🔍 Lire un tag</button>
+<div id="tx" style="margin-top:12px">Aucun tag lu.</div>
+<div class="row" id="txBtns" style="display:none">
+<button class="big" onclick="copier()">📋 Copier sur un autre tag</button>
+<button class="big" onclick="brut=!brut;showTagX(lastTX)">Données brutes</button></div>
+</div>
+
+<div class="c"><h2>Écrire un tag</h2>
+<label>Contenu</label>
+<select id="nt" onchange="champs()">
+<option value="texte">📝 Texte</option><option value="lien">🔗 Lien / site web</option>
+<option value="reseau">💬 Réseau social</option><option value="wifi">📶 Wi-Fi</option>
+<option value="contact">👤 Contact (carte de visite)</option><option value="tel">📞 Appel téléphonique</option>
+<option value="sms">✉️ SMS</option><option value="email">📧 E-mail</option><option value="geo">📍 Lieu / adresse</option>
+<option value="multi">🧩 Plusieurs infos (texte + lien + numéro)</option><option value="agenda">📅 Événement d'agenda</option>
+<option value="objet">🏷️ Fiche objet (achat, garantie…)</option><option value="ice">🆘 Urgence / ICE</option>
+<option value="route">🧭 Itinéraire GPS</option><option value="appli">📱 Ouvrir une appli Android</option>
+<option value="ios">⚡ Raccourci iPhone</option>
+</select>
+<div class="f" id="f_texte"><label>Texte</label><textarea id="w_texte" rows="3" placeholder="Bonjour !"></textarea></div>
+<div class="f" id="f_lien"><label>Adresse du site</label><input id="w_lien" placeholder="https://www.exemple.fr"></div>
+<div class="f" id="f_reseau"><label>Réseau</label><select id="w_res">
+<option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option>
+<option value="youtube">YouTube</option><option value="x">X (Twitter)</option><option value="linkedin">LinkedIn</option>
+<option value="whatsapp">WhatsApp (numéro)</option><option value="snapchat">Snapchat</option><option value="pinterest">Pinterest</option>
+<option value="telegram">Telegram</option><option value="threads">Threads</option></select>
+<label>Identifiant (ou numéro pour WhatsApp)</label><input id="w_id" placeholder="mon_pseudo"></div>
+<div class="f" id="f_wifi"><label>Nom du réseau (SSID)</label><input id="w_ssid">
+<label>Mot de passe</label><input id="w_pass">
+<label>Sécurité</label><select id="w_sec"><option value="wpa">WPA / WPA2</option><option value="open">Aucune (réseau ouvert)</option></select></div>
+<div class="f" id="f_contact"><div class="row"><div><label>Prénom</label><input id="c_pre"></div><div><label>Nom</label><input id="c_nom"></div></div>
+<label>Téléphone</label><input id="c_tel" type="tel"><label>E-mail</label><input id="c_mail" type="email">
+<div class="row"><div><label>Société</label><input id="c_org"></div><div><label>Site web</label><input id="c_url"></div></div>
+<label>Adresse</label><input id="c_adr"></div>
+<div class="f" id="f_tel"><label>Numéro</label><input id="w_tel" type="tel" placeholder="+33 6 12 34 56 78"></div>
+<div class="f" id="f_sms"><label>Numéro</label><input id="w_smsn" type="tel"><label>Message</label><textarea id="w_smsm" rows="2"></textarea></div>
+<div class="f" id="f_email"><label>Adresse e-mail</label><input id="w_mail" type="email"><label>Sujet</label><input id="w_suj"><label>Message</label><textarea id="w_corps" rows="2"></textarea></div>
+<div class="f" id="f_geo"><label>Adresse (ou laisser vide et donner les coordonnées)</label><input id="w_adr" placeholder="10 rue de la Paix, Paris">
+<div class="row"><div><label>Latitude</label><input id="w_lat" placeholder="48.8566"></div><div><label>Longitude</label><input id="w_lon" placeholder="2.3522"></div></div></div>
+<div class="f" id="f_multi"><label>Texte</label><textarea id="m_txt" rows="3" placeholder="Atelier de JCharles"></textarea>
+<label>Lien (facultatif)</label><input id="m_url" placeholder="https://github.com/…"><label>Numéro de téléphone (facultatif)</label><input id="m_tel" type="tel">
+<small>Le téléphone ouvre en général la première info ; les autres s'affichent quand on lit le tag avec une appli NFC.</small></div>
+<div class="f" id="f_agenda"><label>Titre</label><input id="a_tit" placeholder="Réunion club maker">
+<div class="row"><div><label>Début</label><input id="a_deb" type="datetime-local"></div><div><label>Fin</label><input id="a_fin" type="datetime-local"></div></div>
+<label>Lieu</label><input id="a_lieu"><label>Détails</label><textarea id="a_det" rows="2"></textarea>
+<small>Ouvre Google Agenda avec l'événement prêt à être ajouté (marche aussi sur iPhone, dans le navigateur).</small></div>
+<div class="f" id="f_objet"><label>Objet</label><input id="o_nom" placeholder="Perceuse Bosch">
+<div class="row"><div><label>Date d'achat</label><input id="o_ach" type="date"></div><div><label>Garantie jusqu'au</label><input id="o_gar" type="date"></div></div>
+<div class="row"><div><label>Magasin</label><input id="o_mag"></div><div><label>Prix</label><input id="o_prix" placeholder="89 €"></div></div>
+<label>N° de série</label><input id="o_ser"><label>Notes</label><textarea id="o_not" rows="3" placeholder="Forets dans le tiroir 2, batterie 18 V…"></textarea>
+<label>Lien vers la notice (facultatif)</label><input id="o_url" placeholder="https://…"></div>
+<div class="f" id="f_ice"><label>Nom</label><input id="i_nom">
+<div class="row"><div><label>Personne à prévenir</label><input id="i_pnom"></div><div><label>Son téléphone</label><input id="i_ptel" type="tel"></div></div>
+<label>Informations utiles (groupe sanguin, allergies, traitement…)</label><textarea id="i_inf" rows="3"></textarea>
+<small>⚠️ Ce tag peut être lu par n'importe quel téléphone : n'y mets que ce que tu acceptes de montrer.</small></div>
+<div class="f" id="f_route"><label>Destination (adresse)</label><input id="r_adr" placeholder="10 rue de la Paix, Paris">
+<label>Mode</label><select id="r_mode"><option value="driving">🚗 Voiture</option><option value="walking">🚶 À pied</option><option value="bicycling">🚲 Vélo</option><option value="transit">🚌 Transports</option></select></div>
+<div class="f" id="f_appli"><label>Nom du paquet Android de l'appli</label><input id="p_pkg" list="pkgs" placeholder="com.whatsapp">
+<datalist id="pkgs"><option value="com.whatsapp">WhatsApp</option><option value="com.spotify.music">Spotify</option>
+<option value="com.google.android.apps.maps">Google Maps</option><option value="com.google.android.youtube">YouTube</option>
+<option value="com.instagram.android">Instagram</option><option value="io.jcharles.bobinesk2">Bobines K2</option></datalist>
+<small>Le nom du paquet se trouve dans l'adresse de l'appli sur le Play Store (…?id=<b>com.exemple.appli</b>). Si l'appli n'est pas installée, le Play Store s'ouvre. Android seulement.</small></div>
+<div class="f" id="f_ios"><label>Nom exact du raccourci (appli Raccourcis de l'iPhone)</label><input id="s_nom" placeholder="Allumer l'atelier">
+<small>L'iPhone demande de confirmer avant de lancer le raccourci. Pour un lancement sans question, crée plutôt une automatisation « NFC » dans l'appli Raccourcis.</small></div>
+<div class="st" id="taille" style="margin-top:8px"></div>
+<button class="big g" onclick="ecrireN()">✍️ Écrire sur le tag</button>
+<div id="msgT">Prêt.</div>
+<small>Tags conseillés : stickers ou cartes <b>NTAG215 / NTAG216</b>, lus par tous les téléphones (iPhone compris).
+Les cartes et porte-clés du kit (MIFARE Classic) marchent aussi, mais seulement avec certains téléphones Android.
+Les tags Wi-Fi ne sont reconnus que par Android.</small>
+</div>
+</div><!-- fin partie Tags -->
+
+<div class="c"><h2>Effacer un tag</h2>
+<small>Remet le tag à neuf (tout son contenu est perdu). Marche aussi sur un tag de bobine K2.</small>
+<button class="big r" onclick="if(confirm('Effacer complètement le prochain tag posé ?')){api.nerase();msgE('Pose le tag à effacer (15 s)…','wait')}">🧹 Effacer un tag</button>
+<div id="msgE">Prêt.</div>
+</div>
+
+<div class="c"><h2>Batterie et carte SD</h2>
+<div id="batSt" class="st">…</div>
+<label>Mise en veille automatique (réveil : appui sur le joystick)</label>
+<select id="veille" onchange="api.veille(this.value)"><option value="2">après 2 min</option><option value="5">après 5 min</option>
+<option value="10">après 10 min</option><option value="30">après 30 min</option><option value="0">jamais</option></select>
+<small>Pas de veille tant que cette page est ouverte ou que le Bluetooth est connecté.</small>
+<label>Carte microSD</label>
+<div id="sdSt" class="st">…</div>
+<div class="row"><button class="big" onclick="api.sdSave()">💾 Sauvegarder sur la carte</button>
+<button class="big" onclick="if(confirm('Remplacer la bibliothèque et mes matières par celles de la carte SD ?'))api.sdLoad()">📂 Recharger depuis la carte</button></div>
+<div class="row" id="sdWeb"><button class="big b" onclick="aller('/historique.csv'">📄 Historique (Excel)</button>
+<button class="big b" onclick="aller('/bibliotheque.txt'">⬇️ Bibliothèque</button></div>
+<div class="row" id="sdWeb2"><button class="big r" onclick="if(confirm('Vider l\'historique ?'))fetch('/api/histclear')">Vider l'historique</button></div>
+<button class="big" onclick="sdInit()">🔄 Relire la carte (après l'avoir insérée)</button>
+<div id="sdExp"><label>📁 Fichiers de la carte</label>
+<div class="st" id="sdChemin">/</div>
+<div id="sdListe"><small class="st">…</small></div>
+<label>Envoyer un fichier sur la carte (dans ce dossier)</label>
+<input type="file" id="sdFic" multiple><button class="big" onclick="sdEnvoi()">⬆️ Envoyer</button>
+<div id="msgSd" class="st"></div></div>
+</div>
+
+<div class="c" id="domoBox"><h2>🏠 Domotique et notifications</h2>
+<div id="domoSt" class="st">…</div>
+<label>Notifications sur le téléphone : sujet ntfy (appli gratuite « ntfy »)</label>
+<input id="dT" placeholder="ex. bobines-jcharles-7421 (choisis un nom difficile à deviner)">
+<label>Alerte « presque vide » sous (grammes)</label><input id="dS" type="number" min="0" max="1000" value="100">
+<details style="margin-top:10px"><summary style="cursor:pointer;color:#aab">MQTT (Home Assistant, Jeedom…)</summary>
+<div class="row"><div><label>Serveur MQTT</label><input id="dH" placeholder="192.168.1.10"></div><div><label>Port</label><input id="dP" type="number" value="1883"></div></div>
+<div class="row"><div><label>Utilisateur</label><input id="dU"></div><div><label>Mot de passe</label><input id="dW" type="password" placeholder="(inchangé)"></div></div>
+<small>Sujets : rfidk2/etat, rfidk2/evenement. Home Assistant crée tout seul les capteurs.</small></details>
+<div class="row"><button class="big g" onclick="domoSave()">💾 Enregistrer</button><button class="big" onclick="domoTest()">🔔 Tester</button></div>
+</div>
+
+<div class="c" id="rxBox"><h2>📡 Réception du lecteur</h2>
+<small>Pose un tag (carte ou porte-clés) bien à plat au centre du lecteur et ne le bouge plus, puis lance le test (environ 30 s).
+Le boîtier réveille et interroge le tag 15 fois avec chaque réglage de gain (sans clé : tous les tags marchent). Refais le test après une modification (ferrite, condensateur…) pour comparer.</small>
+<button class="big b" onclick="rxTest()">📡 Tester la réception</button>
+<div id="rxRes"></div>
+<label>Gain utilisé normalement</label><select id="rxGain" onchange="fetch('/api/rxgain?db='+this.value).then(()=>msg('Gain enregistré : '+this.value+' dB','ok'))">
+<option>18</option><option>23</option><option>33</option><option>38</option><option>43</option><option>48</option></select>
+<small>Choisis le plus fort qui donne 15/15. Si l'écriture des tags K2 échoue, reviens à 23.</small>
+</div>
+
+<div class="c"><h2>Réglages</h2>
+<label>Luminosité de l'écran</label>
+<input type="range" id="elum" min="10" max="255" style="padding:0" onchange="ecran()">
+<label>Type d'écran (si les couleurs ou les bords sont faux)</label>
+<select id="etype" onchange="ecran()"><option value="0">Onglet noir (par défaut)</option><option value="1">Onglet vert</option><option value="2">Onglet rouge</option></select>
+<label style="color:#eee"><input type="checkbox" id="eret" style="width:auto" onchange="ecran()"> Retourner l'image (écran à l'envers)</label>
+<label style="color:#eee"><input type="checkbox" id="bleOn" style="width:auto" onchange="if(confirm('Le boîtier va redémarrer pour '+(this.checked?'activer':'couper')+' le Bluetooth. Continuer ?'))fetch('/api/ble?on='+(this.checked?1:0));else this.checked=!this.checked"> Bluetooth activé</label>
+<small id="memSt" class="st">Couper le Bluetooth libère beaucoup de mémoire (inutile si tu utilises le Wi-Fi ou l'appli Android).</small>
+<label>Chiffrement des tags</label>
+<select id="mode" onchange="api.mode(this.value)"><option value="ecb">ECB (défaut)</option><option value="cbc">CBC</option></select>
+<div id="wifiBox">
+<label>Wi-Fi de la box</label>
+<div class="st" id="wifiSt">…</div>
+<form method="POST" action="/wifi"><div class="row"><div><input name="s" id="ssid" list="nets" placeholder="Nom du réseau">
+<datalist id="nets"></datalist></div>
+<div><input name="p" type="password" placeholder="Mot de passe"></div></div>
+<div class="row"><button type="button" class="big" onclick="scan()">Chercher les réseaux</button>
+<button class="big g">Enregistrer et redémarrer</button></div></form>
+<small>Réseaux 2,4 GHz uniquement (l'ESP32 ne voit pas le 5 GHz). Majuscules et minuscules comptent.</small>
+<label>Sens du joystick</label>
+<label style="color:#eee"><input type="checkbox" id="js" style="width:auto" onchange="joy()"> Échanger haut/bas et gauche/droite</label>
+<label style="color:#eee"><input type="checkbox" id="jy" style="width:auto" onchange="joy()"> Inverser haut et bas</label>
+<label style="color:#eee"><input type="checkbox" id="jx" style="width:auto" onchange="joy()"> Inverser gauche et droite</label>
+<label>Mise à jour du firmware (.bin)</label>
+<form method="POST" action="/update" enctype="multipart/form-data">
+<input type="file" name="f" accept=".bin"><button class="big b">Envoyer la mise à jour</button></form>
+</div></div>
+
+<script>
+/* ---- Appli Android « Bobines K2 » : la page est dans l'appli, les ordres partent vers le boîtier ---- */
+const APP=navigator.userAgent.includes('BobinesK2App');
+if(APP){const f0=window.fetch.bind(window);window.fetch=(u,o)=>f0(typeof u=='string'&&u[0]=='/'?(window.BOITIER||'')+u:u,o);}
+function aller(u){location.href=(APP?(window.BOITIER||''):'')+u;}
+const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+// Liste des matières du menu CFS de la K2 (code Creality, marque, nom)
+const MATS=[["01001", "Creality", "Hyper PLA"], ["01002", "Creality", "Hyper L-W PLA"], ["01004", "Creality", "Hyper Stardust"], ["01601", "Creality", "Soleyin Ultra PLA"], ["02001", "Creality", "Hyper PLA-CF"], ["03001", "Creality", "Hyper ABS"], ["04001", "Creality", "CR-PLA"], ["05001", "Creality", "CR-Silk"], ["06001", "Creality", "CR-PETG"], ["06002", "Creality", "Hyper PETG"], ["06003", "Creality", "Hyper PETG-CF"], ["07001", "Creality", "CR-ABS"], ["07002", "Creality", "Hyper PC"], ["08001", "Creality", "Ender-PLA"], ["09001", "Creality", "EN-PLA+"], ["09002", "Creality", "ENDER FAST PLA"], ["10001", "Creality", "HP-TPU"], ["11001", "Creality", "CR-Nylon"], ["12002", "Creality", "Hyper PPA-CF"], ["12003", "Creality", "Hyper PAHT-CF"], ["12004", "Creality", "Hyper PA612-CF"], ["12005", "Creality", "Hyper PA6-CF"], ["13001", "Creality", "CR-PLA Carbon"], ["14001", "Creality", "CR-PLA Matte"], ["15001", "Creality", "CR-PLA Fluo"], ["16001", "Creality", "CR-TPU"], ["17001", "Creality", "CR-Wood"], ["18001", "Creality", "HP Ultra PLA"], ["19001", "Creality", "HP-ASA"], ["29001", "Creality", "Hyper Marble"], ["00001", "Generic", "Generic PLA"], ["00002", "Generic", "Generic PLA-Silk"], ["00003", "Generic", "Generic PETG"], ["00004", "Generic", "Generic ABS"], ["00005", "Generic", "Generic TPU"], ["00006", "Generic", "Generic PLA-CF"], ["00007", "Generic", "Generic ASA"], ["00008", "Generic", "Generic PA"], ["00009", "Generic", "Generic PA-CF"], ["00010", "Generic", "Generic BVOH"], ["00011", "Generic", "Generic PVA"], ["00012", "Generic", "Generic HIPS"], ["00013", "Generic", "Generic PET-CF"], ["00014", "Generic", "Generic PETG-CF"], ["00015", "Generic", "Generic PA6-CF"], ["00016", "Generic", "Generic PAHT-CF"], ["00017", "Generic", "Generic PPS"], ["00018", "Generic", "Generic PPS-CF"], ["00019", "Generic", "Generic PP"], ["00020", "Generic", "Generic PET"], ["00021", "Generic", "Generic PC"], ["00022", "Generic", "Generic PA612-CF"], ["00023", "Generic", "Generic Support for PA"], ["00024", "Generic", "Generic Support for PLA"], ["00025", "Generic", "Generic PA12-CF"], ["00026", "Generic", "Generic TPU 64D"], ["00027", "Generic", "Generic PETG-GF"], ["00031", "Generic", "Generic PP-CF"], ["00032", "Generic", "Generic PCTG"], ["00033", "Generic", "Generic ASA-CF"], ["00034", "Generic", "Generic PA6-GF"], ["E1001", "eSUN", "eSUN PLA+"], ["00035", "eSUN", "eSUN PLA-LW"], ["P1001", "Polymaker", "Panchroma PLA Satin"], ["P1002", "Polymaker", "PolySonic PLA Pro"], ["P1003", "Polymaker", "Panchroma PLA Matte"]];
+const MAT={};MATS.forEach(r=>MAT['1'+r[0]]=r[2]);
+let UMATS=[];
+function optsK2(){let h='',b='';MATS.forEach(r=>{if(r[1]!=b){if(b)h+='</optgroup>';b=r[1];h+='<optgroup label="'+b+'">';}
+ h+='<option value="1'+r[0]+'">'+r[2]+'</option>';});return h+'</optgroup>';}
+function buildMat(){let v=mat.value||'101001',h='';
+ if(UMATS.length){h+='<optgroup label="Mes matières">';UMATS.forEach((u,i)=>h+='<option value="u'+i+'">'+esc(u.b+' '+u.n)+' ('+(MAT['1'+u.c.slice(-5)]||u.c)+')</option>');h+='</optgroup>';}
+ mat.innerHTML=h+optsK2()+'<option value="x">Autre (code manuel)</option>';mat.value=v;if(mat.selectedIndex<0)mat.value='101001';}
+function showUmats(){let h='';UMATS.forEach((u,i)=>{h+='<div class="lib"><div class="n">'+esc(u.b+' '+u.n)+'<br><small>base : '+(MAT['1'+u.c.slice(-5)]||u.c)+
+ (u.tb?' · buse '+u.tb+' °C':'')+(u.tp?' · plateau '+u.tp+' °C':'')+'</small></div><button class="r" onclick="uSuppr('+i+')">✕</button></div>';});
+ $('umats').innerHTML=h||'Aucune pour l\'instant.';buildMat();}
+function uAjout(){let d={b:clean($('ub').value),n:clean($('un').value),c:$('uc').value,tb:$('utb').value,tp:$('utp').value};
+ if(!d.b||!d.n){msg('Donne une marque et un nom à la matière.','err');return;}api.matAdd(d);$('ub').value=$('un').value=$('utb').value=$('utp').value='';}
+function uSuppr(i){if(confirm('Supprimer « '+UMATS[i].b+' '+UMATS[i].n+' » ?'))api.matDel(i);}
+document.getElementById('uc').innerHTML=optsK2();document.getElementById('uc').value='100001';buildMat();
+const POIDS={'0330':'1 kg','0247':'750 g','0198':'600 g','0165':'500 g','0082':'250 g'};
+const $=id=>document.getElementById(id);
+const COUL=[["Noir", "000000"], ["Blanc", "FFFFFF"], ["Gris", "808080"], ["Gris clair", "C0C0C0"], ["Gris foncé", "404040"], ["Argent", "A8A9AD"], ["Rouge", "E00000"], ["Rouge foncé", "8B0000"], ["Bordeaux", "6D071A"], ["Rose", "FF69B4"], ["Rose clair", "FFB6C1"], ["Saumon", "FA8072"], ["Orange", "FF7F00"], ["Jaune", "FFE600"], ["Or", "D4AF37"], ["Beige", "E8D5B0"], ["Beige", "F5F5DC"], ["Vert", "3CB371"], ["Ivoire", "FFFFF0"], ["Marron", "7B3F00"], ["Bois", "A0784B"], ["Vert", "00A000"], ["Vert clair", "90EE90"], ["Vert foncé", "006400"], ["Vert pomme", "8DB600"], ["Kaki", "6B6B2E"], ["Turquoise", "30D5C8"], ["Cyan", "00FFFF"], ["Bleu", "0050FF"], ["Bleu clair", "87CEEB"], ["Bleu marine", "000080"], ["Bleu ciel", "4FA3E0"], ["Violet", "7F00FF"], ["Mauve", "C8A2C8"], ["Magenta", "FF00FF"], ["Lavande", "B57EDC"], ["Peau", "F1C27D"]];
+function nomCouleur(c){c=(c||'000000').replace('#','');let r=parseInt(c.substr(0,2),16),g=parseInt(c.substr(2,2),16),b=parseInt(c.substr(4,2),16),best=-1,nom='?';
+ let mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx?(mx-mn)/mx:0,val=mx/255;if(val<0.13)return 'Noir';
+ if(sat<0.15)return val<0.35?'Gris foncé':val<0.65?'Gris':val<0.88?'Gris clair':'Blanc';
+ COUL.forEach(([n,h])=>{if(/^(Gris|Noir|Blanc|Argent)/.test(n))return;let cr=parseInt(h.substr(0,2),16),cg=parseInt(h.substr(2,2),16),cb=parseInt(h.substr(4,2),16),rm=(r+cr)/2,
+ d=((512+rm)*(r-cr)**2)/256+4*(g-cg)**2+((767-rm)*(b-cb)**2)/256;if(best<0||d<best){best=d;nom=n;}});return nom;}
+/* ================= Tags divers : messages NFC (NDEF) ================= */
+const enc=s=>Array.from(new TextEncoder().encode(s));
+function rec(tnf,type,pl){let tb=enc(type),sr=pl.length<256,h=[0xC0|(sr?0x10:0)|tnf,tb.length];
+ if(sr)h.push(pl.length);else h.push(pl.length>>>24&255,pl.length>>16&255,pl.length>>8&255,pl.length&255);return h.concat(tb,pl);}
+const PRE=['','http://www.','https://www.','http://','https://','tel:','mailto:'];
+function recUri(u){let k=0;PRE.forEach((p,i)=>{if(i&&u.startsWith(p)&&p.length>PRE[k].length)k=i;});return rec(1,'U',[k].concat(enc(u.slice(PRE[k].length))));}
+function recTexte(s){return rec(1,'T',[2,0x66,0x72].concat(enc(s)));}
+function tlv(id,b){return [id>>8,id&255,b.length>>8,b.length&255].concat(b);}
+function recWifi(ssid,pass,sec){let open=sec=='open';
+ let c=tlv(0x1026,[1]).concat(tlv(0x1045,enc(ssid)),tlv(0x1003,[0,open?1:0x20]),tlv(0x100F,[0,open?1:8]),tlv(0x1027,enc(open?'':pass)),tlv(0x1020,[255,255,255,255,255,255]));
+ return rec(2,'application/vnd.wfa.wsc',tlv(0x104A,[0x10]).concat(tlv(0x100E,c)));}
+function recContact(){let g=id=>$(id).value.trim(),v='BEGIN:VCARD\r\nVERSION:3.0\r\nN:'+g('c_nom')+';'+g('c_pre')+';;;\r\nFN:'+(g('c_pre')+' '+g('c_nom')).trim()+'\r\n';
+ if(g('c_org'))v+='ORG:'+g('c_org')+'\r\n';if(g('c_tel'))v+='TEL;TYPE=CELL:'+g('c_tel')+'\r\n';if(g('c_mail'))v+='EMAIL:'+g('c_mail')+'\r\n';
+ if(g('c_url'))v+='URL:'+g('c_url')+'\r\n';if(g('c_adr'))v+='ADR:;;'+g('c_adr')+';;;;\r\n';return rec(2,'text/vcard',enc(v+'END:VCARD'));}
+const RES={instagram:'https://www.instagram.com/',facebook:'https://www.facebook.com/',tiktok:'https://www.tiktok.com/@',youtube:'https://www.youtube.com/@',
+ x:'https://x.com/',linkedin:'https://www.linkedin.com/in/',whatsapp:'https://wa.me/',snapchat:'https://www.snapchat.com/add/',pinterest:'https://www.pinterest.com/',
+ telegram:'https://t.me/',threads:'https://www.threads.net/@'};
+function message(){let v=$('nt').value,g=id=>$(id).value.trim();
+ let m2=message2(v,g);if(m2)return m2;
+ if(v=='texte'){if(!g('w_texte'))throw'Écris un texte.';return recTexte($('w_texte').value);}
+ if(v=='lien'){let u=g('w_lien');if(!u)throw'Donne une adresse.';if(!/^[a-z]+:/i.test(u))u='https://'+u;return recUri(u);}
+ if(v=='reseau'){let i=g('w_id').replace(/^@/,'');if(!i)throw'Donne ton identifiant.';if($('w_res').value=='whatsapp')i=i.replace(/[^0-9]/g,'');return recUri(RES[$('w_res').value]+i);}
+ if(v=='wifi'){if(!g('w_ssid'))throw'Donne le nom du réseau.';return recWifi(g('w_ssid'),$('w_pass').value,$('w_sec').value);}
+ if(v=='contact'){if(!g('c_nom')&&!g('c_pre'))throw'Donne au moins un nom.';return recContact();}
+ if(v=='tel'){if(!g('w_tel'))throw'Donne un numéro.';return recUri('tel:'+g('w_tel').replace(/\s/g,''));}
+ if(v=='sms'){if(!g('w_smsn'))throw'Donne un numéro.';return recUri('sms:'+g('w_smsn').replace(/\s/g,'')+(g('w_smsm')?'?body='+encodeURIComponent(g('w_smsm')):''));}
+ if(v=='email'){if(!g('w_mail'))throw'Donne une adresse e-mail.';let q=[];if(g('w_suj'))q.push('subject='+encodeURIComponent(g('w_suj')));
+  if(g('w_corps'))q.push('body='+encodeURIComponent(g('w_corps')));return recUri('mailto:'+g('w_mail')+(q.length?'?'+q.join('&'):''));}
+ if(v=='geo'){if(g('w_lat')&&g('w_lon'))return recUri('geo:'+g('w_lat')+','+g('w_lon'));if(!g('w_adr'))throw'Donne une adresse ou des coordonnées.';
+  return recUri('geo:0,0?q='+encodeURIComponent(g('w_adr')));}}
+// plusieurs enregistrements dans un même message : MB sur le premier, ME sur le dernier
+function plusieurs(L){L=L.filter(x=>x);return [].concat(...L.map((r,i)=>{r=r.slice();r[0]=(r[0]&0x3F)|(i==0?0x80:0)|(i==L.length-1?0x40:0);return r;}));}
+const dfr=d=>d?d.split('-').reverse().join('/'):'';
+const gcal=d=>d?d.replace(/[-:]/g,'').slice(0,13)+'00':'';
+function message2(v,g){
+ if(v=='multi'){if(!g('m_txt')&&!g('m_url')&&!g('m_tel'))throw'Remplis au moins une info.';let u=g('m_url');if(u&&!/^[a-z]+:/i.test(u))u='https://'+u;
+  return plusieurs([g('m_txt')?recTexte($('m_txt').value):null,u?recUri(u):null,g('m_tel')?recUri('tel:'+g('m_tel').replace(/\s/g,'')):null]);}
+ if(v=='agenda'){if(!g('a_tit')||!g('a_deb'))throw'Donne un titre et une date de début.';let fin=g('a_fin')||g('a_deb');
+  let u='https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(g('a_tit'))+'&dates='+gcal(g('a_deb'))+'/'+gcal(fin)+
+   (g('a_lieu')?'&location='+encodeURIComponent(g('a_lieu')):'')+(g('a_det')?'&details='+encodeURIComponent(g('a_det')):'');return recUri(u);}
+ if(v=='objet'){if(!g('o_nom'))throw'Donne le nom de l\'objet.';let t='🏷️ '+g('o_nom');
+  if(g('o_ach'))t+='\nAchat : '+dfr(g('o_ach'))+(g('o_mag')?' ('+g('o_mag')+')':'');else if(g('o_mag'))t+='\nMagasin : '+g('o_mag');
+  if(g('o_prix'))t+='\nPrix : '+g('o_prix');if(g('o_gar'))t+='\nGarantie jusqu\'au '+dfr(g('o_gar'));if(g('o_ser'))t+='\nN° de série : '+g('o_ser');
+  if(g('o_not'))t+='\n'+$('o_not').value.trim();let u=g('o_url');if(u&&!/^[a-z]+:/i.test(u))u='https://'+u;return plusieurs([recTexte(t),u?recUri(u):null]);}
+ if(v=='ice'){if(!g('i_nom')&&!g('i_ptel'))throw'Donne au moins un nom ou un numéro.';let t='🆘 URGENCE';if(g('i_nom'))t+='\n'+g('i_nom');
+  if(g('i_pnom')||g('i_ptel'))t+='\nPrévenir : '+(g('i_pnom')+' '+g('i_ptel')).trim();if(g('i_inf'))t+='\n'+$('i_inf').value.trim();
+  return plusieurs([recTexte(t),g('i_ptel')?recUri('tel:'+g('i_ptel').replace(/\s/g,'')):null]);}
+ if(v=='route'){if(!g('r_adr'))throw'Donne une adresse.';return recUri('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(g('r_adr'))+'&travelmode='+$('r_mode').value);}
+ if(v=='appli'){let k=g('p_pkg');if(!/^[a-zA-Z][\w]*(\.[\w]+)+$/.test(k))throw'Nom de paquet invalide (ex. com.whatsapp).';return rec(4,'android.com:pkg',enc(k));}
+ if(v=='ios'){if(!g('s_nom'))throw'Donne le nom du raccourci.';return recUri('shortcuts://run-shortcut?name='+encodeURIComponent(g('s_nom')));}
+ return null;}
+const toHex=a=>a.map(b=>(b<16?'0':'')+b.toString(16).toUpperCase()).join('');
+const fromHex=h=>{let a=[];for(let i=0;i+1<h.length;i+=2)a.push(parseInt(h.substr(i,2),16));return a;};
+function champs(){document.querySelectorAll('.f').forEach(d=>d.style.display='none');$('f_'+$('nt').value).style.display='';taille();}
+function taille(){try{let n=message().length+(message().length>254?5:3);const C=[['NTAG213',137],['NTAG215',496],['NTAG216',868],['carte/porte-clés MIFARE',716]];
+ $('taille').innerHTML='Taille : <b>'+n+' octets</b> · '+C.map(([t,c])=>(n<=c?'✅ ':'❌ ')+t).join(' · ')+(n>868?'<br>⚠️ Trop long pour tous les tags : raccourcis, ou mets un lien vers une page qui contient tout le texte.':'');}
+ catch(e){$('taille').textContent='';}}
+function msgT(t,c){$('msgT').textContent=t;$('msgT').className=c;}
+function msgE(t,c){$('msgE').textContent=t;$('msgE').className=c;}
+function ecrireN(){let m;try{m=message();}catch(e){msgT(e,'err');return;}msgT('Pose le tag à écrire (15 s)…','wait');api.nwrite(toHex(m));}
+function copier(){if(!lastTX||!lastTX.hex){msgT('Lis d\'abord un tag qui contient des données.','err');return;}
+ msgT('Pose le tag de destination (15 s)…','wait');api.nwrite(lastTX.hex);}
+/* décodage d'un message NDEF */
+function parseNdef(b){let r=[],i=0;while(i<b.length){let f=b[i++],tnf=f&7,sr=f&0x10,il=f&8,tl=b[i++],pl;
+ if(sr)pl=b[i++];else{pl=(b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3];i+=4;}let idl=il?b[i++]:0;
+ let type=new TextDecoder().decode(new Uint8Array(b.slice(i,i+tl)));i+=tl+idl;r.push({tnf,type,p:b.slice(i,i+pl)});i+=pl;if(f&0x40)break;}return r;}
+const dec=a=>new TextDecoder().decode(new Uint8Array(a));
+function wscLire(p){let o={},rd=(q)=>{for(let j=0;j+4<=q.length;){let id=(q[j]<<8)|q[j+1],l=(q[j+2]<<8)|q[j+3],v=q.slice(j+4,j+4+l);
+ if(id==0x100E)rd(v);else if(id==0x1045)o.ssid=dec(v);else if(id==0x1027)o.pass=dec(v);j+=4+l;}};rd(p);return o;}
+function decrire(r){
+ if(r.tnf==1&&r.type=='U'){let u=(PRE[r.p[0]]||'')+dec(r.p.slice(1));
+  if(u.startsWith('https://calendar.google.com'))return '📅 Événement : '+esc(decodeURIComponent((u.match(/text=([^&]*)/)||['',''])[1]))+' · '+esc((u.match(/dates=([^&]*)/)||['',''])[1]);
+  if(u.startsWith('https://www.google.com/maps/dir'))return '🧭 Itinéraire : '+esc(decodeURIComponent((u.match(/destination=([^&]*)/)||['',''])[1]));
+  if(u.startsWith('shortcuts://'))return '⚡ Raccourci iPhone : '+esc(decodeURIComponent((u.match(/name=([^&]*)/)||['',''])[1]));
+  let ic=u.startsWith('tel:')?'📞 Appel : ':u.startsWith('sms:')?'✉️ SMS : ':u.startsWith('mailto:')?'📧 E-mail : ':u.startsWith('geo:')?'📍 Lieu : ':'🔗 Lien : ';
+  return ic+(u.startsWith('http')?'<a href="'+esc(u)+'" target="_blank">'+esc(u)+'</a>':esc(decodeURIComponent(u)));}
+ if(r.tnf==1&&r.type=='T')return '📝 Texte : '+esc(dec(r.p.slice(1+(r.p[0]&0x3F)))).replace(/\n/g,'<br>');
+ if(r.tnf==4&&r.type=='android.com:pkg')return '📱 Ouvre l\'appli Android : '+esc(dec(r.p));
+ if(r.tnf==2&&r.type=='application/vnd.wfa.wsc'){let w=wscLire(r.p);return '📶 Wi-Fi : <b>'+esc(w.ssid||'?')+'</b>'+(w.pass?' · mot de passe : '+esc(w.pass):' · ouvert');}
+ if(r.tnf==2&&r.type=='text/vcard')return '👤 Contact :<br>'+esc(dec(r.p)).replace(/\r?\n/g,'<br>');
+ return '📦 '+esc(r.type||'données')+' ('+r.p.length+' octets)';}
+let lastTX=null,brut=false;
+function showTagX(t){if(!t)return;lastTX=t;let h='<b>'+esc(t.type)+'</b> · UID '+esc(t.uid)+(t.cap?' · '+t.cap+' octets':'')+'<br><small>'+esc(t.info)+'</small>';
+ if(t.hex){try{parseNdef(fromHex(t.hex)).forEach(r=>h+='<div class="rec">'+decrire(r)+'</div>');}catch(e){}
+  if(brut)h+='<div class="rec hex">'+t.hex+'</div>';}
+ $('tx').innerHTML=h;$('txBtns').style.display=t.hex?'flex':'none';msgT('Tag lu.','ok');}
+function setPart(p,envoi){let tg=p=='tags';$('partK2').style.display=tg?'none':'';$('partTags').style.display=tg?'':'none';
+ $('tabK2').className='tab'+(tg?'':' on');$('tabTags').className='tab'+(tg?' on':'');if(envoi)api.appMode(p);}
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#partTags'))taille();});
+let LIB=[],SEL=-1,lastRes=-1,lastTag=-1,joyInit=0,appInit=0,lastTX_id=-1;
+let veilleInit=0,ecranInit=0;
+function ecran(){api.ecran($('elum').value,$('etype').value,$('eret').checked?1:0);}
+function showEcran(l,t,r){if(ecranInit)return;ecranInit=1;$('elum').value=l;$('etype').value=String(t);$('eret').checked=r==1;}
+function showBat(mv,p,v){$('batSt').textContent=p<0?'🔌 Alimenté par l\'USB (pas de batterie lue)':
+ (p<10?'🪫 ':'🔋 ')+'Batterie '+p+' % · '+(mv/1000).toFixed(2)+' V'+(p<10?' — à recharger (prise CHARGE)':'');
+ if(!veilleInit||document.activeElement!=$('veille')){veilleInit=1;$('veille').value=String(v);}}
+function showSd(ok,tot,use,h){$('sdSt').textContent=ok?'✅ Carte présente · '+use+' Mo utilisés sur '+tot+' Mo'+(h!=null?' · '+h+' lignes d\'historique':''):
+ '❌ Pas de carte SD (la bibliothèque reste dans la mémoire du lecteur, ~40 filaments)';}
+function joy(){fetch('/api/joy?s='+(js.checked?1:0)+'&x='+(jx.checked?1:0)+'&y='+(jy.checked?1:0));}
+async function scan(){$('wifiSt').textContent='Recherche des réseaux… (quelques secondes)';
+ let j=null,go='?go=1';
+ for(let i=0;i<12;i++){
+  try{j=await (await fetch('/api/scan'+go)).json();go='';if(!j.busy)break;}catch(e){}   // la connexion peut sauter un instant pendant la recherche
+  await new Promise(r=>setTimeout(r,1500));}
+ if(!j){$('wifiSt').textContent='Recherche impossible : reconnecte-toi au réseau RFID-K2 puis réessaie.';return;}
+ $('nets').innerHTML=j.nets.map(n=>'<option value="'+esc(n)+'">').join('');
+ $('wifiSt').textContent=j.nets.length?j.nets.length+' réseau(x) trouvé(s) : clique dans « Nom du réseau » pour choisir.':'Aucun réseau trouvé (la box doit émettre en 2,4 GHz). Tu peux aussi taper le nom à la main.';}
+function choixMat(){let v=mat.value;if(v=='x')return;
+ if(v[0]=='u'){let u=UMATS[+v.slice(1)];fid.value=u.c;if(!$('nom').value)$('nom').value=u.b+' '+u.n;}else fid.value=v;}
+function msg(t,c){$('msg').textContent=t;$('msg').className=c;}
+function hex(c){return '#'+(c||'000000').toLowerCase();}
+// bobine scannée pas encore en stock : on attend ta validation (s : 1 = à valider, 2 = ajoutée)
+let tagUid='';
+function stkZone(s){let z=$('tagstk');if(!z){z=document.createElement('div');z.id='tagstk';$('tag').after(z);}
+ if(s==1)z.innerHTML='<p style="color:#ffb067;margin:8px 0 4px">⚠️ Cette bobine n\'est pas dans le stock.</p><div class="row"><button type="button" class="big" onclick="api.stockAdd(tagUid)">➕ Ajouter au stock</button><button type="button" onclick="api.stockNo()">Non</button></div>';
+ else if(s==2)z.innerHTML='<p style="color:#4caf50;margin:8px 0 0"><b>📦 Bobine ajoutée au stock</b></p>';
+ else z.innerHTML='';}
+function showTag(t){
+ tagUid=t.uid;stkZone(t.s||0);
+ if(t.blank){$('tagsw').style.background='#000';$('tagtxt').textContent='Tag vierge — UID '+t.uid;return;}
+ $('tagsw').style.background=hex(t.c);
+ $('tagtxt').innerHTML='<b>'+(MAT[t.f]||t.f)+'</b> · '+(POIDS[t.l]||t.l)+'<br>'+nomCouleur(t.c)+' <small>(#'+t.c+')</small> · fournisseur '+t.v+'<br><small>UID '+t.uid+' · '+t.m+'</small>';
+ fid.value=t.f;mat.value=MAT[t.f]?t.f:'x';if(mat.selectedIndex<0)mat.value='x';col.value=hex(t.c);if(POIDS[t.l])len.value=t.l;ven.value=t.v;
+}
+function showRes(ok,m){let c=ok==2?'wait':(ok?'ok':'err');msg(m,c);msgT(m,c);msgE(m,c);}
+function stkDe(e){let n=[0,0,0];STOCK.forEach(b=>{if(b.f==e.f&&String(b.c).toUpperCase()==String(e.c).toUpperCase()&&b.l==e.l)n[b.s]++;});return n;}
+function showLib(){
+ let h='';LIB.forEach((e,i)=>{let k=stkDe(e);h+='<div class="lib'+(i==SEL?' sel':'')+'"><div class="sw" style="background:'+hex(e.c)+'"></div>'+
+ '<div class="n">'+esc(e.n)+' <span style="color:'+(k[0]?'#4caf50':'#e74c3c')+';font-size:.85em;white-space:nowrap">📦 '+k[0]+(k[1]?' · en service '+k[1]:'')+'</span><br><small>'+(MAT[e.f]||e.f)+' · '+nomCouleur(e.c)+' · '+(POIDS[e.l]||e.l)+'</small></div>'+
+ '<button class="g" onclick="libW('+i+')">Écrire</button><button onclick="api.sel('+i+')">Écran</button><button onclick="libStock('+i+')" title="Bobine sans tag">+📦</button>'+
+ '<button class="r" onclick="libD('+i+')">✕</button></div>';});
+ $('lib').innerHTML=h||'Bibliothèque vide.';
+}
+/* ---- Stock ---- */
+let STOCK=[],stkV=0,libV=0;const ETATS=['En stock','En service','Vide'];
+let SEUIL=0,VUE='g',FICHE='',LIEU='*',TRI='m';try{TRI=localStorage.getItem('tri')||'m'}catch(e){}
+function trier(a,b){let px=x=>parseFloat(x.p)||0;
+ return TRI=='r'?reste(a)-reste(b):TRI=='R'?reste(b)-reste(a):TRI=='p'?px(b)-px(a):TRI=='d'?(b.d||'').localeCompare(a.d||''):TRI=='e'?(a.e||'~').localeCompare(b.e||'~'):(MAT[a.f]||a.f).localeCompare(MAT[b.f]||b.f)||a.c.localeCompare(b.c);}
+
+const LIEUX0=['CFS 1','CFS 2','CFS 3','CFS 4','Porte-bobine externe','Étagère','Boîte sèche'];
+function euros(x){return x.toFixed(2).replace('.',',')+' €';}
+try{VUE=localStorage.getItem('vue')||'g'}catch(e){}
+const GR={'0330':1000,'0247':750,'0198':600,'0165':500,'0082':250};
+function reste(b){return b.g>=0?b.g:(GR[b.l]||1000);}
+function pct(b){return Math.max(0,Math.min(100,Math.round(reste(b)*100/(GR[b.l]||1000))));}
+function vueSet(){VUE=$('vue').value;try{localStorage.setItem('vue',VUE)}catch(e){}showStock();}
+try{SEUIL=+(localStorage.getItem('seuil')||0)}catch(e){}
+function seuilSet(){SEUIL=+$('seuil').value;try{localStorage.setItem('seuil',SEUIL)}catch(e){}showStock();}
+function showStock(){
+ showLib();
+ let n=[0,0,0];STOCK.forEach(b=>n[b.s]++);$('n0').textContent=n[0];$('n1').textContent=n[1];$('n2').textContent=n[2];
+ $('seuil').value=String(SEUIL);let tout=$('voir').value=='1';
+ let lieux=[...new Set(STOCK.map(b=>b.e||'').filter(x=>x))].sort();
+ $('lieu').innerHTML='<option value="*">tous</option>'+lieux.map(x=>'<option>'+esc(x)+'</option>').join('')+'<option value="">sans emplacement</option>';
+ if(LIEU!='*'&&LIEU!=''&&!lieux.includes(LIEU))LIEU='*';$('lieu').value=LIEU;
+ $('lieux').innerHTML=[...new Set(LIEUX0.concat(lieux))].map(x=>'<option value="'+esc(x)+'">').join('');
+ let S=STOCK.filter(b=>LIEU=='*'||(b.e||'')==LIEU);
+ let va=0,vr=0,np=0;S.forEach(b=>{let px=parseFloat(b.p);if(b.s!=2&&px>0){va+=px;vr+=px*pct(b)/100;np++;}});
+ $('valeur').innerHTML=np?'💶 Valeur du stock : <b>'+euros(va)+'</b> · il en reste pour environ <b>'+euros(vr)+'</b>'+(np<S.filter(b=>b.s!=2).length?' <small>(bobines sans prix non comptées)</small>':''):'<small>💶 Donne un prix à tes bobines pour voir la valeur du stock.</small>';
+ let g={};S.forEach(b=>{let k=b.f+'|'+b.c+'|'+b.l;let r=(g[k]=g[k]||{f:b.f,c:b.c,l:b.l,n:[0,0,0],u:[]});r.n[b.s]++;r.u.push(b);});
+ let rows=Object.values(g).filter(r=>tout||r.n[0]+r.n[1]>0).sort((a,b)=>(MAT[a.f]||a.f).localeCompare(MAT[b.f]||b.f)||a.c.localeCompare(b.c));
+ let h='<tr><th></th><th>Matière · couleur · poids</th><th class="nb e0">stock</th><th class="nb e1">service</th>'+(tout?'<th class="nb e2">vides</th>':'')+'<th class="nb">quantité</th></tr>';
+ rows.forEach(r=>{let bas=SEUIL&&r.n[0]<SEUIL;
+  h+='<tr'+(bas?' class="bas"':'')+'><td><div class="sw" style="background:'+hex(r.c)+'"></div></td><td>'+(MAT[r.f]||r.f)+'<br><small style="color:#99a">'+nomCouleur(r.c)+' · '+(POIDS[r.l]||r.l)+(bas?' · ⚠️ à racheter':'')+'</small></td>'+
+  '<td class="nb e0">'+r.n[0]+'</td><td class="nb e1">'+r.n[1]+'</td>'+(tout?'<td class="nb e2">'+r.n[2]+'</td>':'')+
+  '<td class="nb" style="white-space:nowrap"><button class="pmq" onclick="qte(\''+r.f+'|'+r.c+'|'+r.l+'\',-1)">−</button> <button class="pmq" onclick="qte(\''+r.f+'|'+r.c+'|'+r.l+'\',1)">+</button></td></tr>';});
+ $('stkTab').innerHTML=rows.length?h:'<tr><td>Aucune bobine : écris un tag ou pose une bobine déjà taguée.</td></tr>';
+ $('vue').value=VUE;$('stkTab').style.display=VUE=='t'?'':'none';$('stkGrid').style.display=VUE=='g'?'':'none';$('stkList').style.display=VUE=='l'?'':'none';
+ $('tri').value=TRI;
+ let vis=S.filter(b=>tout||b.s!=2).sort((a,b)=>a.s-b.s||trier(a,b));
+ $('stkGrid').innerHTML=vis.map(b=>{let p=pct(b);return '<div class="tuile'+(b.u==FICHE?' sel':'')+'" onclick="fiche(\''+b.u+'\')"><div class="rond" style="background:conic-gradient('+(b.s==2?'#555':'#4caf50')+' '+p+'%,#3a3e47 0)"><div style="background:'+hex(b.c)+'"></div></div>'+esc(MAT[b.f]||b.f)+'<b>'+reste(b)+' g</b><small class="e'+b.s+'">'+ETATS[b.s]+'</small>'+(b.e?'<small style="display:block">📍 '+esc(b.e)+'</small>':'')+(b.o?'<small style="display:block">📝</small>':'')+'</div>';}).join('')||'<small class="st">Rien à afficher.</small>';
+ fiche(FICHE,1);
+ let l='';S.slice().sort(trier).forEach(b=>{if(!tout&&b.s==2)return;
+  l+='<div class="bob"><div class="sw" style="background:'+hex(b.c)+'"></div><div class="n" style="cursor:pointer" onclick="fiche(\''+b.u+'\')">'+esc(b.n||(MAT[b.f]||b.f))+' <b style="color:#4caf50">'+reste(b)+' g</b><br><small>'+(b.e?'📍 '+esc(b.e)+' · ':'')+(parseFloat(b.p)>0?euros(parseFloat(b.p))+' · ':'')+nomCouleur(b.c)+' · '+(POIDS[b.l]||b.l)+' · UID '+b.u+(b.d?' · '+b.d:'')+(b.o?'<br>📝 '+esc(b.o):'')+'</small></div>'+
+  '<select onchange="api.stockSet(\''+b.u+'\',this.value)">'+ETATS.map((e,i)=>'<option value="'+i+'"'+(i==b.s?' selected':'')+'>'+e+'</option>').join('')+'</select>'+
+  '<button class="r" onclick="if(confirm(\'Retirer cette bobine du stock ?\'))api.stockDel(\''+b.u+'\')">✕</button></div>';});
+ $('stkList').innerHTML=l||'<small class="st">Rien à afficher.</small>';
+}
+function fiche(u,maj){let f=$('fiche'),b=STOCK.find(x=>x.u==u);
+ if(!b||(!maj&&u==FICHE&&f.style.display=='block')){FICHE='';f.style.display='none';if(!maj)showStock();return;}
+ if(!maj){FICHE=u;showStock();f.scrollIntoView({behavior:'smooth',block:'nearest'});return;}
+ if(f.dataset.u==u&&f.style.display=='block')return;   // déjà ouverte : on ne perd pas la saisie
+ let tare='';try{tare=localStorage.getItem('tare')||''}catch(e){}
+ f.dataset.u=u;f.style.display='block';
+ f.innerHTML='<div style="display:flex;gap:10px;align-items:center"><div class="sw" style="width:40px;height:40px;background:'+hex(b.c)+'"></div><div style="flex:1"><b>'+esc(b.n||(MAT[b.f]||b.f))+'</b><br><small style="color:#99a">'+nomCouleur(b.c)+' · '+(POIDS[b.l]||b.l)+' · UID '+b.u+(b.d?' · '+b.d:'')+'</small></div><button onclick="fiche(\''+b.u+'\')">✕</button></div>'+
+ '<div class="barre"><div style="width:'+pct(b)+'%"></div></div>'+
+ '<label>Poids restant (g)</label><input id="fG" type="number" min="0" max="5000" value="'+reste(b)+'">'+
+ '<div class="pm">'+[-100,-50,-10,10,50,100].map(d=>'<button onclick="fG.value=Math.max(0,(+fG.value||0)+('+d+'))">'+(d>0?'+':'')+d+'</button>').join('')+'</div>'+
+ '<div class="pm"><button onclick="fG.value=0">Vide</button><button onclick="fG.value='+(GR[b.l]||1000)+'">Pleine</button></div>'+
+ '<details style="margin-top:8px"><summary style="cursor:pointer;color:#aab">⚖️ Je pèse la bobine</summary>'+
+ '<div class="row"><div><label>Poids sur la balance (g)</label><input id="fB" type="number" min="0"></div><div><label>Bobine vide (g)</label><input id="fT" type="number" min="0" value="'+tare+'" placeholder="à peser une fois"></div></div>'+
+ '<button class="big" onclick="pesee()">Calculer</button></details>'+
+ '<div class="row"><div><label>Prix d\'achat (€)</label><input id="fP" inputmode="decimal" placeholder="19,99" value="'+esc((b.p||'').replace('.',','))+'"></div>'+
+ '<div><label>Emplacement</label><input id="fE" list="lieux" maxlength="20" placeholder="CFS 1, étagère…" value="'+esc(b.e||'')+'"></div></div>'+
+ '<label style="color:#eee"><input type="checkbox" id="fPm" style="width:auto"> Même prix pour les bobines identiques sans prix</label>'+
+ '<label>Notes</label><textarea id="fO" rows="2" maxlength="80" placeholder="ex. humide, à sécher · parfait pour les supports">'+esc(b.o||'')+'</textarea>'+
+ '<label>État</label><select id="fS">'+ETATS.map((e,i)=>'<option value="'+i+'"'+(i==b.s?' selected':'')+'>'+e+'</option>').join('')+'</select>'+
+ '<button class="big g" onclick="ficheOk(\''+b.u+'\')">💾 Enregistrer</button>'+
+ '<div class="row" style="align-items:flex-end"><div><label>Copier cette bobine (lot identique, sans tag)</label><input id="fN" type="number" min="1" max="20" value="1"></div>'+
+ '<button class="big" onclick="copier1(\''+b.u+'\')">📑 Copier</button></div>'+
+ (b.u[0]=='M'?'<small class="st">Bobine sans tag (créée à la main).</small>':'')+
+ '<button class="big r" style="margin-top:8px" onclick="if(confirm(\'Retirer cette bobine du stock ?\')){api.stockDel(\''+b.u+'\');FICHE=\'\';$(\'fiche\').style.display=\'none\';}">🗑 Retirer du stock</button>';}
+// quantité d'un filament : + ajoute une bobine identique (sans tag), − passe une bobine « en stock » en « vide »
+async function qte(k,d){let [f,c,l]=k.split('|'),L=STOCK.filter(b=>b.f==f&&b.c==c&&b.l==l);if(!L.length)return;
+ if(d>0){await api.stockCopy(L[0].u,1);msg('Une bobine ajoutée au stock.','ok');}
+ else{let b=L.filter(b=>b.s==0).sort((a,b)=>(b.u[0]=='M')-(a.u[0]=='M'))[0];if(!b){msg('Plus aucune bobine « en stock » pour ce filament.','err');return;}
+  if(b.u[0]=='M'){if(!confirm('Retirer une bobine (sans tag) du stock ?'))return;await api.stockDel(b.u);}else await api.stockSet(b.u,2);
+  msg('Une bobine en moins.','ok');}
+ api.stock();}
+async function copier1(u){let n=Math.max(1,Math.min(20,+$('fN').value||1));if(!confirm('Ajouter '+n+' bobine(s) identique(s), pleines, au stock ?'))return;
+ await api.stockCopy(u,n);msg(n+' bobine(s) ajoutée(s).','ok');FICHE='';$('fiche').style.display='none';api.stock();}
+function pesee(){let t=+$('fT').value,p=+$('fB').value;if(!$('fT').value){alert('Pèse une bobine vide de cette marque et note son poids.');return;}
+ try{localStorage.setItem('tare',t)}catch(e){}$('fG').value=Math.max(0,p-t);}
+async function ficheOk(u){let b=STOCK.find(x=>x.u==u);if(!b)return;let g=Math.max(0,Math.round(+$('fG').value||0)),s=+$('fS').value;
+ let px=$('fP').value.replace(',','.').replace(/[^0-9.]/g,''),ep=clean($('fE').value).substring(0,20),no=clean($('fO').value).replace(/;/g,',').substring(0,80);
+ if(px!=(b.p||'')||ep!=(b.e||'')||no!=(b.o||''))await api.stockInfo(u,px,ep,no);
+ if($('fPm').checked&&px)for(let o of STOCK)if(o.u!=u&&!o.p&&o.f==b.f&&o.c==b.c&&o.l==b.l)await api.stockInfo(o.u,px,o.e||'',o.o||'');
+ if(g!=reste(b))await api.stockPoids(u,g);
+ if(s!=b.s&&!(g==0&&s==2))await api.stockSet(u,s);
+ FICHE='';$('fiche').style.display='none';msg('Bobine enregistrée.','ok');api.stock();}
+/* ---- Test de réception ---- */
+function rxTable(j,av){let h='<table class="stk" style="margin-top:8px"><tr><th>Gain</th><th class="nb">Répond</th><th class="nb">Échange OK</th><th class="nb">Temps</th>'+(av?'<th class="nb">Avant</th>':'')+'</tr>';
+ j.g.forEach((g,i)=>{let p=av&&av.g[i];let c=g.ok==15?'#4caf50':g.ok>=10?'#ffb067':'#e74c3c';
+  h+='<tr'+(g.db==j.normal?' style="font-weight:bold"':'')+'><td>'+g.db+' dB'+(g.db==j.normal?' (actuel)':'')+'</td><td class="nb">'+g.vu+'/15</td><td class="nb" style="color:'+c+'">'+g.ok+'/15</td><td class="nb">'+(g.ok?g.ms+' ms':'–')+'</td>'+
+  (av?'<td class="nb">'+(p?p.ok+'/15':'–')+'</td>':'')+'</tr>';});
+ return h+'</table><small>'+esc(j.type||'')+' · UID '+esc(j.uid||'?')+(av?' · « Avant » = test du '+esc(av.date):'')+'</small>';}
+function rxTest(){$('rxRes').innerHTML='<div class="wait" style="padding:10px">Test en cours… ne bouge pas le tag (environ 30 s).</div>';
+ let av=null;try{av=JSON.parse(localStorage.getItem('rxAvant')||'null')}catch(e){}
+ fetch('/api/rxtest').then(r=>r.json()).then(j=>{if(!j.uid&&!j.g.some(g=>g.vu)){$('rxRes').innerHTML='<div class="err" style="padding:10px">Aucun tag détecté : pose-le au centre du lecteur.</div>';return;}
+  $('rxRes').innerHTML=rxTable(j,av&&av.uid==j.uid?av:null);$('rxGain').value=j.normal;
+  j.date=new Date().toLocaleString('fr-FR');try{localStorage.setItem('rxAvant',JSON.stringify(j))}catch(e){}}).catch(()=>$('rxRes').innerHTML='<div class="err" style="padding:10px">Erreur réseau</div>');}
+/* ---- CFS de la K2 ---- */
+function cfsMsg(t){$('cfsSt').textContent=t;}
+function cfsLire(){fetch('/api/cfs').then(r=>r.json()).then(j=>{
+  if(document.activeElement!=$('k2ip'))$('k2ip').value=j.ip;$('cfsSync').checked=!!j.sync;
+  if(!j.ip){cfsMsg(j.err||'Recherche de la K2 sur le réseau…');$('cfsGrid').innerHTML='';setTimeout(cfsLire,5000);return;}
+  let h='';j.cases.forEach(c=>{let p=c.p<0?0:c.p;
+   h+='<div class="tuile'+(c.s?' sel':'')+'"><div class="rond" style="background:conic-gradient('+(p<=10?'#e74c3c':'#4caf50')+' '+p+'%,#3a3e47 0)"><div style="background:'+(c.ok?'#'+c.c:'#1d1f24')+'"></div></div>'+
+   '<b>'+esc(c.n.replace('CFS ',''))+'</b>'+(c.ok?esc(c.t)+'<small style="display:block">'+esc(c.f)+'</small><b>'+(c.p<0?'?':c.p+' %')+'</b><small>≈ '+(c.p<0?'?':c.p*10)+' g'+(c.m>=0?' · '+c.m+' m':'')+'</small>':'<small>vide</small>')+(c.s?'<small style="display:block;color:#ffb067">en cours</small>':'')+'</div>';});
+  $('cfsGrid').innerHTML=h;
+  let b=j.boites.map((x,i)=>'CFS '+(i+1)+' : '+x.t+' °C · '+x.h+' %').join(' · ');
+  cfsMsg(j.err?('⚠️ '+j.err):(j.age>=0?'K2 '+j.ip+' · lu il y a '+j.age+' s'+(b?' · '+b:''):'lecture…'));
+ }).catch(()=>{});}
+function cfsSave(){fetch('/api/cfsset?ip='+encodeURIComponent($('k2ip').value.trim())+'&sync='+($('cfsSync').checked?1:0)).then(()=>{cfsMsg('Enregistré. Lecture du CFS…');setTimeout(cfsLire,4000);});}
+/* ---- Import d'un fichier Excel (CSV) ---- */
+function sansAcc(x){return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
+function csvLignes(t){let sep=[';','\t',','].map(c=>[c,(t.split('\n')[0].split(c).length)]).sort((a,b)=>b[1]-a[1])[0][0];
+ let L=[],r=[],c='',q=false;for(let i=0;i<t.length;i++){let ch=t[i];
+  if(q){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++;}else q=false;}else c+=ch;}
+  else if(ch=='"')q=true;else if(ch==sep){r.push(c);c='';}else if(ch=='\n'){r.push(c);L.push(r);r=[];c='';}else if(ch!='\r')c+=ch;}
+ if(c||r.length){r.push(c);L.push(r);}return L;}
+function importer(f){if(!f)return;let rd=new FileReader();
+ rd.onload=()=>{let buf=new Uint8Array(rd.result),t=new TextDecoder('utf-8').decode(buf);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);
+  t=t.replace(/^\uFEFF/,'');let L=csvLignes(t).filter(r=>r.some(x=>x.trim()));if(L.length<2){impM('Fichier vide ou illisible.','err');return;}
+  let H=L[0].map(sansAcc),col=n=>H.findIndex(h=>h.startsWith(n));
+  let iU=col('uid'),iN=col('nom'),iM=H.indexOf('matiere'),iCM=col('code matiere'),iCC=col('code couleur'),iP=H.indexOf('poids'),iCP=col('code poids'),
+   iR=col('restant'),iPx=col('prix'),iE=col('emplacement'),iV=col('fournisseur'),iS=col('etat'),iD=col('date'),iO=col('notes');
+  let txt=(r,i)=>i<0||i>=r.length?'':String(r[i]).trim().replace(/^="?|"$/g,'');
+  let invM={};Object.keys(MAT).forEach(k=>invM[sansAcc(MAT[k])]=k);let invP={};Object.keys(POIDS).forEach(k=>invP[sansAcc(POIDS[k])]=k);
+  let out=[],rej=0;
+  L.slice(1).forEach(r=>{let f=txt(r,iCM)||invM[sansAcc(txt(r,iM))]||'';f=f.replace(/\D/g,'').padStart(6,'0');
+   let c=txt(r,iCC).replace('#','').toUpperCase(),l=txt(r,iCP).replace(/\D/g,'');l=l?l.padStart(4,'0'):(invP[sansAcc(txt(r,iP))]||'0330');
+   if(f=='000000'||!/^[0-9A-F]{6}$/.test(c)){rej++;return;}
+   let et=sansAcc(txt(r,iS)),st=et.startsWith('vide')?2:et.includes('service')?1:0,g=txt(r,iR).replace(/[^0-9]/g,'');
+   let v=(txt(r,iV).replace(/\W/g,'')||'0276').padStart(4,'0').substring(0,4);
+   out.push([txt(r,iU).replace(/\W/g,''),f,c,l,v,st,txt(r,iD),txt(r,iN),g,txt(r,iPx).replace(',','.'),txt(r,iE),txt(r,iO)].map(x=>clean(String(x)).replace(/\|/g,'/')).join('|'));});
+  if(!out.length){impM('Aucune bobine reconnue (il faut au moins la matière et le code couleur).','err');return;}
+  if(!confirm(out.length+' bobine(s) trouvée(s)'+(rej?' ('+rej+' ligne(s) ignorée(s))':'')+'.\nMême UID = bobine mise à jour, sinon ajoutée. Continuer ?'))return;
+  fetch('/api/stockimport',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'d='+encodeURIComponent(out.join('\n'))})
+   .then(r=>r.json()).then(j=>{impM(j.n+' bobine(s) importée(s).','ok');api.stock();}).catch(()=>impM('Erreur réseau','err'));};
+ rd.readAsArrayBuffer(f);}
+function impM(t,c){$('impMsg').textContent=t;$('impMsg').className=c;}
+/* ---- Domotique ---- */
+function domoLire(){fetch('/api/domo').then(r=>r.json()).then(j=>{$('dH').value=j.h;$('dP').value=j.p;$('dU').value=j.u;$('dT').value=j.t;$('dS').value=j.s;
+ $('domoSt').textContent=(j.t?'📱 Notifications : activées':'📱 Notifications : non réglées')+' · '+(j.h?(j.ok?'🟢 MQTT connecté':'🔴 MQTT non connecté'):'MQTT : non réglé');}).catch(()=>{});}
+function domoSave(){let q='/api/domoset?h='+encodeURIComponent($('dH').value)+'&p='+$('dP').value+'&u='+encodeURIComponent($('dU').value)+'&t='+encodeURIComponent($('dT').value)+'&s='+$('dS').value;
+ if($('dW').value)q+='&w='+encodeURIComponent($('dW').value);fetch(q).then(()=>{$('dW').value='';$('domoSt').textContent='Enregistré. Connexion…';setTimeout(domoLire,4000);});}
+function domoTest(){fetch('/api/domotest').then(r=>r.json()).then(j=>{$('domoSt').textContent=(j.ntfy?'📱 Notification de test envoyée. ':'📱 Pas de sujet ntfy. ')+(j.mqtt?'🟢 Message MQTT envoyé.':'');});}
+/* ---- Carte SD : explorateur ---- */
+let SDD='/';
+function tailleF(o){return o<1024?o+' o':o<1048576?(o/1024).toFixed(0)+' ko':(o/1048576).toFixed(1)+' Mo';}
+function sdInit(){$('msgSd').textContent='Lecture de la carte…';
+ if(api===ble){api.send('SDI');return;}
+ fetch('/api/sdinit').then(r=>r.json()).then(j=>{$('msgSd').textContent=j.ok?'Carte SD lue.':'Carte absente ou illisible (FAT32, 32 Go maxi conseillé).';sdLs('/');}).catch(()=>$('msgSd').textContent='Erreur réseau');}
+function sdLs(d){SDD=d;$('sdChemin').textContent='Dossier : '+d;
+ fetch('/api/sdls?d='+encodeURIComponent(d)).then(r=>r.json()).then(j=>{
+  if(!j.ok){$('sdListe').innerHTML='<small class="st">Pas de carte SD.</small>';return;}
+  let h='';if(d!='/'){let up=d.replace(/\/[^\/]*\/?$/,'')||'/';h+='<div class="bob" style="cursor:pointer" onclick="sdLs(\''+up+'\')">⬆️ <div class="n">.. (dossier parent)</div></div>';}
+  j.f.sort((a,b)=>b.r-a.r||a.n.localeCompare(b.n)).forEach(f=>{let p=(d.endsWith('/')?d:d+'/')+f.n,pe=encodeURIComponent(p);
+   h+=f.r?'<div class="bob" style="cursor:pointer" onclick="sdLs(\''+p.replace(/'/g,"\\'")+'\')">📁 <div class="n">'+esc(f.n)+'</div></div>'
+    :'<div class="bob">📄 <div class="n">'+esc(f.n)+'<br><small>'+tailleF(f.t)+'</small></div><button class="b" onclick="aller(\'/sd?f='+pe+'\')">⬇️</button><button class="r" onclick="sdRm(\''+pe+'\')">✕</button></div>';});
+  $('sdListe').innerHTML=h||'<small class="st">Dossier vide.</small>';}).catch(()=>$('sdListe').innerHTML='<small class="st">Erreur réseau</small>');}
+function sdRm(pe){if(!confirm('Supprimer '+decodeURIComponent(pe)+' ?'))return;fetch('/api/sdrm?f='+pe).then(r=>r.json()).then(j=>{$('msgSd').textContent=j.ok?'Supprimé.':'Suppression impossible.';sdLs(SDD);});}
+async function sdEnvoi(){let fs=$('sdFic').files;if(!fs.length){$('msgSd').textContent='Choisis un fichier.';return;}
+ for(let f of fs){$('msgSd').textContent='Envoi de '+f.name+'…';let fd=new FormData();fd.append('f',f,f.name);
+  try{await fetch('/sdup?d='+encodeURIComponent(SDD),{method:'POST',body:fd});}catch(e){$('msgSd').textContent='Erreur réseau';return;}}
+ $('msgSd').textContent='Envoyé.';$('sdFic').value='';sdLs(SDD);}
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function clean(s){return s.replace(/[|\n]/g,' ').trim();}
+function form(){return {f:fid.value.trim(),c:col.value.substring(1).toUpperCase(),l:len.value,v:ven.value.trim()||'0276'};}
+function ecrire(){let d=form();if(d.f.length!=6){msg('Le code matière doit faire 6 caractères.','err');return;}
+ showRes(2,'Pose le tag sur le lecteur (15 s)…');api.write(d);}
+function ajouter(){let d=form();d.n=clean($('nom').value);if(!d.n){msg('Donne un nom au filament.','err');return;}api.add(d);}
+function libW(i){showRes(2,'Pose le tag sur le lecteur (15 s)…');api.write(LIB[i]);}
+async function libStock(i){let n=prompt('Combien de bobines « '+LIB[i].n+' » (sans tag) ajouter au stock ?','1');if(n===null)return;n=Math.max(1,Math.min(20,parseInt(n)||1));
+ await api.stockNew(i,n);msg(n+' bobine(s) ajoutée(s) au stock.','ok');api.stock();}
+function libD(i){if(confirm('Supprimer « '+LIB[i].n+' » ?'))api.del(i);}
+
+/* ---- Transport Wi-Fi (page servie par le lecteur) ---- */
+const http={
+ q(p){if(!APP)return fetch(p).then(r=>r.json()).catch(()=>null);
+  let ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),2500);
+  return fetch(p,{signal:ctl.signal}).then(r=>r.json()).then(j=>{clearTimeout(t);enLigne=true;memo(p,j);return j;}).catch(()=>{clearTimeout(t);enLigne=false;return horsLigne(p);});},
+ write(d){this.q('/api/write?f='+d.f+'&c='+d.c+'&l='+d.l+'&v='+d.v);},
+ add(d){this.q('/api/add?n='+encodeURIComponent(d.n)+'&f='+d.f+'&c='+d.c+'&l='+d.l+'&v='+d.v).then(()=>this.lib());},
+ del(i){this.q('/api/del?i='+i).then(()=>this.lib());},
+ sel(i){this.q('/api/sel?i='+i).then(()=>this.lib());},
+ mode(m){this.q('/api/mode?m='+m);},
+ lib(){this.q('/api/lib').then(j=>{if(j){LIB=j.lib;SEL=j.sel;showLib();}});},
+ mats(){this.q('/api/mats').then(j=>{if(j){UMATS=j.mats;showUmats();}});},
+ appMode(m){this.q('/api/appmode?m='+m);},nread(){this.q('/api/nread');},nerase(){this.q('/api/nerase');},
+ nwrite(h){fetch('/api/nwrite',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'h='+h}).catch(()=>msgT('Erreur réseau','err'));},
+ matAdd(d){this.q('/api/matadd?b='+encodeURIComponent(d.b)+'&n='+encodeURIComponent(d.n)+'&c='+d.c+'&tb='+d.tb+'&tp='+d.tp).then(()=>this.mats());},
+ matDel(i){this.q('/api/matdel?i='+i).then(()=>this.mats());},
+ stock(){this.q('/api/stock').then(j=>{if(j){STOCK=j.b;stkV=j.v;showStock();}});},
+ stockSet(u,s){return this.q('/api/stockset?u='+u+'&s='+s).then(()=>this.stock());},stockDel(u){this.q('/api/stockdel?u='+u).then(()=>this.stock());},stockPoids(u,g){return this.q('/api/stockpoids?u='+u+'&g='+g);},stockInfo(u,p,e,o){return this.q('/api/stockinfo?u='+u+'&p='+encodeURIComponent(p)+'&e='+encodeURIComponent(e)+'&o='+encodeURIComponent(o||''));},stockCopy(u,n){return this.q('/api/stockcopy?u='+u+'&n='+n);},stockNew(i,n){return this.q('/api/stocknew?i='+i+'&n='+n);},
+ stockAdd(u){this.q('/api/stockadd?u='+u).then(j=>{if(!j||!j.ok)msg('Bobine plus disponible : repose-la sur le lecteur','err');this.stock();});},stockNo(){this.q('/api/stockno').then(()=>stkZone(0));},
+ veille(m){this.q('/api/veille?m='+m);},ecran(l,t,r){this.q('/api/ecran?l='+l+'&t='+t+'&r='+r);},sdSave(){this.q('/api/sdsave');},sdLoad(){this.q('/api/sdload').then(()=>{this.lib();this.mats();});},
+ async poll(){let s=await this.q('/api/state');
+  if(s&&APP&&FILE().length)await synchro();
+  if(s){$('conn').textContent='Connecté en Wi-Fi · '+(APP?(window.BOITIER||'').replace('http://',''):location.host)+(s.ble?' · Bluetooth occupé':'');$('mode').value=s.mode;
+   if(s.res.id!=lastRes){lastRes=s.res.id;if(s.res.id>0)showRes(s.res.ok?1:0,s.res.msg);}
+   if(s.tag.id!=lastTag){lastTag=s.tag.id;if(s.tag.id>0)showTag(s.tag);}
+   if(s.stk!=null&&s.stk!=stkV){stkV=s.stk;this.stock();}
+   if(s.lv!=null&&s.lv!=libV){if(libV)this.lib();libV=s.lv;}
+   if(s.job)showRes(2,'Pose le tag sur le lecteur…');
+   $('wifiSt').textContent=s.wifi.ap?('Réseau du lecteur (RFID-K2)'+(s.wifi.ssid?' : la box « '+s.wifi.ssid+' » ne répond pas':' : aucune box enregistrée')):('Connecté à la box « '+s.wifi.ssid+' » · '+s.wifi.ip);
+   if(s.tagx.id!=lastTX_id){lastTX_id=s.tagx.id;if(s.tagx.id>0)showTagX(s.tagx);}
+   if(!appInit){appInit=1;setPart(s.app,0);}
+   if(s.bat)showBat(s.bat.mv,s.bat.p,s.veille);if(s.ecran)showEcran(s.ecran.l,s.ecran.t,s.ecran.r);if(s.sd)showSd(s.sd.ok,s.sd.tot,s.sd.use);
+   if(s.bleon!=null){$('bleOn').checked=!!s.bleon;$('memSt').textContent='Mémoire libre : '+Math.round(s.mem/1024)+' ko'+(s.psram?' · PSRAM : oui':' · PSRAM : non')+'. Couper le Bluetooth libère environ 65 ko.';}
+   if(!joyInit){joyInit=1;js.checked=s.joy.s==1;jx.checked=s.joy.x==1;jy.checked=s.joy.y==1;}}
+  else if(APP){$('conn').textContent='📴 Lecteur éteint ou hors de portée';if(!appInit){appInit=1;setPart('k2',0);}if(!horsCharge){horsCharge=1;this.stock();}}
+  else $('conn').textContent='Lecteur injoignable…';
+  if(APP)bandeauHors(!!s);
+  setTimeout(()=>this.poll(),1000);}
+};
+
+/* ---- Mode hors ligne de l'appli : copie du stock et de la bibliothèque sur le téléphone ----
+   Les modifications faites lecteur éteint sont gardées dans une file d'attente et envoyées
+   au boîtier dès qu'il répond (dans l'ordre). */
+let enLigne=true,horsCharge=0;
+const CACHE=k=>{try{return JSON.parse(localStorage.getItem('c_'+k)||'null')}catch(e){return null}};
+const CACHE_SET=(k,v)=>{try{localStorage.setItem('c_'+k,JSON.stringify(v))}catch(e){}};
+const FILE=()=>CACHE('file')||[];
+function memo(p,j){if(!j)return;if(p=='/api/stock')CACHE_SET('stock',j);else if(p=='/api/lib')CACHE_SET('lib',j);else if(p=='/api/mats')CACHE_SET('mats',j);}
+function idM(){let h;do{h='M'+Math.floor(Math.random()*0xFFFFFFF).toString(16).toUpperCase().padStart(7,'0');}while((CACHE('stock')||{b:[]}).b.some(b=>b.u==h));return h;}
+function aujourdhui(){return new Date().toISOString().slice(0,10);}
+function horsLigne(p){
+ let [ch,qs]=p.split('?'),a=new URLSearchParams(qs||''),st=CACHE('stock')||{b:[],v:0},lb=CACHE('lib')||{lib:[],sel:0};
+ if(ch=='/api/stock')return Promise.resolve(st.b.length||CACHE('stock')?st:null);
+ if(ch=='/api/lib')return Promise.resolve(CACHE('lib'));
+ if(ch=='/api/mats')return Promise.resolve(CACHE('mats'));
+ if(ch=='/api/state')return Promise.resolve(null);
+ let B=u=>st.b.find(b=>b.u==u),file=FILE(),url=p;
+ const nouv=(m,n)=>{let ids=[];for(let k=0;k<Math.min(20,Math.max(1,n));k++){let id=idM();ids.push(id);st.b.push(Object.assign({},m,{u:id,s:0,g:-1,d:aujourdhui()}));}return ids;};
+ if(ch=='/api/stockset'){let b=B(a.get('u'));if(b)b.s=+a.get('s');}
+ else if(ch=='/api/stockpoids'){let b=B(a.get('u'));if(b){b.g=+a.get('g');if(b.g==0)b.s=2;else if(b.s==2&&b.g>0)b.s=0;}}
+ else if(ch=='/api/stockinfo'){let b=B(a.get('u'));if(b){b.p=a.get('p')||'';b.e=a.get('e')||'';b.o=a.get('o')||'';}}
+ else if(ch=='/api/stockdel'){st.b=st.b.filter(b=>b.u!=a.get('u'));}
+ else if(ch=='/api/stockcopy'){let m=B(a.get('u'));if(!m)return Promise.resolve(null);url+='&ids='+nouv(m,+a.get('n')).join(',');}
+ else if(ch=='/api/stocknew'){let e=lb.lib[+a.get('i')];if(!e)return Promise.resolve(null);url+='&ids='+nouv({f:e.f,c:e.c,l:e.l,v:e.v,n:e.n},+a.get('n')).join(',');}
+ else if(ch=='/api/add'){lb.lib.push({n:a.get('n'),f:a.get('f'),c:a.get('c'),l:a.get('l'),v:a.get('v')});CACHE_SET('lib',lb);}
+ else if(ch=='/api/del'){lb.lib.splice(+a.get('i'),1);CACHE_SET('lib',lb);}
+ else {msg('📴 Le lecteur est éteint : cette action a besoin de lui.','err');return Promise.resolve(null);}
+ st.v=(st.v||0)+1;CACHE_SET('stock',st);file.push(url);CACHE_SET('file',file);bandeauHors(false);
+ return Promise.resolve({ok:true,n:1});}
+let enSynchro=false;
+async function synchro(){if(enSynchro)return;enSynchro=true;let f=FILE(),k=0;
+ try{for(;k<f.length;k++){let r=await fetch(f[k]);if(!r.ok)break;}}catch(e){}
+ CACHE_SET('file',f.slice(k));enSynchro=false;
+ if(k)msg('🔄 '+k+' modification(s) faite(s) hors ligne envoyée(s) au lecteur.','ok');
+ bandeauHors(true);http.lib();http.stock();}
+function bandeauHors(ok){let n=FILE().length,b=$('horsLigne');
+ if(ok&&!n){b.style.display='none';return;}
+ b.style.display='block';
+ b.innerHTML=ok?'🔄 Envoi des modifications au lecteur…':'📴 <b>Lecteur éteint</b> : tu peux quand même modifier le stock et la bibliothèque. '+(n?'<b>'+n+' modification(s)</b> en attente, envoyée(s) dès que le lecteur sera allumé.':'Les changements seront envoyés au lecteur dès qu\'il sera allumé.')+
+  (window.AppBobines?'<br><small>Adresse du lecteur : '+esc((window.BOITIER||'').replace('http://',''))+' · <a href="#" onclick="let ip=prompt(\'Adresse IP du lecteur\',(window.BOITIER||\'\').replace(\'http://\',\'\'));if(ip)AppBobines.setIp(ip.trim());return false">changer</a></small>':'');}
+// l'appli garde aussi la dernière version de la page envoyée par le boîtier (mise à jour sans réinstaller l'appli)
+function majPageAppli(){if(!window.AppBobines||!AppBobines.majPage)return;
+ fetch('/').then(r=>r.text()).then(t=>{let v=(t.match(/version ([^<]*)</)||[])[1],moi=(document.body.innerHTML.match(/version ([^<]*)</)||[])[1];if(v&&v!=moi&&t.includes('BobinesK2App'))AppBobines.majPage(t);}).catch(()=>{});}
+
+/* ---- Transport Bluetooth (Chrome / Edge) ---- */
+let rxC=null,buf='',bleTX=null;
+const ble={
+ send(t){if(!rxC){msg('Bluetooth non connecté.','err');msgT('Bluetooth non connecté.','err');return Promise.resolve();}
+  return rxC.writeValueWithResponse(new TextEncoder().encode(t)).catch(e=>{msg('Erreur Bluetooth : '+e,'err');msgT('Erreur Bluetooth : '+e,'err');});},
+ appMode(m){this.send('TM|'+m);},nread(){this.send('TR');},nerase(){this.send('TE');},
+ async nwrite(h){let n=Math.ceil(h.length/160);for(let i=0;i<n;i++)await this.send('TW|'+i+'|'+n+'|'+h.substr(i*160,160));},
+ write(d){this.send('W|'+d.f+'|'+d.c+'|'+d.l+'|'+d.v);},
+ add(d){this.send('A|'+d.n+'|'+d.f+'|'+d.c+'|'+d.l+'|'+d.v);},
+ del(i){this.send('D|'+i);},sel(i){this.send('S|'+i);},mode(m){this.send('M|'+m);},lib(){this.send('L');},
+ mats(){this.send('K');},stock(){this.send('IQ');},stockSet(u,s){return this.send('IS|'+u+'|'+s);},stockDel(u){this.send('ID|'+u);},stockPoids(u,g){return this.send('IP|'+u+'|'+g);},stockInfo(u,p,e,o){return this.send('IE|'+u+'|'+p+'|'+e+'|'+(o||''));},stockCopy(u,n){return this.send('IC|'+u+'|'+n);},stockNew(i,n){return this.send('IL|'+i+'|'+n);},stockAdd(u){this.send('IA|'+u);},stockNo(){this.send('IN');},veille(m){this.send('V|'+m);},ecran(l,t,r){this.send('E|'+l+'|'+t+'|'+r);},sdSave(){this.send('SDS');},sdLoad(){this.send('SDL');},matAdd(d){this.send('KA|'+d.b+'|'+d.n+'|'+d.c+'|'+d.tb+'|'+d.tp);},matDel(i){this.send('KD|'+i);}
+};
+function onLine(s){let p=s.split('|');
+ if(p[0]=='TAG')showTag({uid:p[1],blank:p[2]=='1',v:p[3],f:p[4],c:p[5],l:p[6],m:p[7]});
+ else if(p[0]=='RES')showRes(p[1]=='1'?1:0,p.slice(2).join('|'));
+ else if(p[0]=='LIB'){if(p[1]=='0')LIB=[];LIB.push({n:p[2],f:p[3],c:p[4],l:p[5],v:p[6]});}
+ else if(p[0]=='LIBEND'){SEL=+p[1];if(p[2]=='0')LIB=[];showLib();}
+ else if(p[0]=='ST'){$('mode').value=p[1];}
+ else if(p[0]=='MAT'){if(p[1]=='0')UMATS=[];UMATS.push({b:p[2],n:p[3],c:p[4],tb:p[5],tp:p[6]});}
+ else if(p[0]=='MATEND'){if(p[1]=='0')UMATS=[];showUmats();}
+ else if(p[0]=='APP')setPart(p[1],0);
+ else if(p[0]=='BAT'){showBat(+p[1],+p[2],+p[3]);if(p.length>6)showEcran(+p[4],+p[5],+p[6]);}
+ else if(p[0]=='STK'){if(!ble.stk)ble.stk=[];ble.stk.push({u:p[1],f:p[2],c:p[3],l:p[4],v:p[5],s:+p[6],g:+p[7],p:p[8],e:p[9],o:p[10],d:p[11],n:p.slice(12).join('|')});}
+ else if(p[0]=='STKEND'){STOCK=ble.stk||[];ble.stk=null;stkV=+p[1];showStock();}
+ else if(p[0]=='STP')stkZone(1);
+ else if(p[0]=='STA')stkZone(2);
+ else if(p[0]=='STI')stkZone(0);
+ else if(p[0]=='STV'){if(+p[1]!=stkV)ble.stock();}
+ else if(p[0]=='SD')showSd(p[1]=='1',p[2],p[3],p[4]);
+ else if(p[0]=='TI'){bleTX={type:p[1],uid:p[2],cap:+p[3],info:p.slice(4).join('|'),hex:''};showTagX(bleTX);}
+ else if(p[0]=='NX'&&bleTX){if(p[1]=='0')bleTX.hex='';bleTX.hex+=p[3];if(+p[1]==+p[2]-1)showTagX(bleTX);}
+}
+async function bleConnect(){
+ try{const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'RFID-K2'}],optionalServices:[NUS]});
+  dev.addEventListener('gattserverdisconnected',()=>{rxC=null;$('conn').textContent='Bluetooth déconnecté';$('btBtn').style.display='';});
+  const srv=await dev.gatt.connect();const sv=await srv.getPrimaryService(NUS);
+  rxC=await sv.getCharacteristic(RX);const tx=await sv.getCharacteristic(TX);
+  await tx.startNotifications();
+  tx.addEventListener('characteristicvaluechanged',e=>{buf+=new TextDecoder().decode(e.target.value);
+   let i;while((i=buf.indexOf('\n'))>=0){onLine(buf.substring(0,i));buf=buf.substring(i+1);}});
+  $('conn').textContent='Connecté en Bluetooth · '+dev.name;$('btBtn').style.display='none';
+  ble.send('Q');setTimeout(()=>ble.lib(),300);setTimeout(()=>ble.mats(),900);setTimeout(()=>ble.send('TQ'),1500);setTimeout(()=>ble.stock(),2000);
+ }catch(e){msg('Connexion Bluetooth impossible : '+e.message,'err');}
+}
+
+let api;
+champs();
+if(location.protocol.startsWith('http')&&!location.hostname.endsWith('github.io')){api=http;http.lib();http.mats();http.poll();setTimeout(()=>sdLs('/'),1500);setTimeout(domoLire,2500);setTimeout(cfsLire,1000);setInterval(cfsLire,30000);if(APP){setTimeout(majPageAppli,4000);if(FILE().length)bandeauHors(false);}}
+else{api=ble;$('wifiBox').style.display='none';$('sdWeb').style.display=$('sdWeb2').style.display=$('sdExp').style.display=$('domoBox').style.display=$('cfsBox').style.display=$('rxBox').style.display=$('stkCsv').style.display='none';
+ if(navigator.bluetooth){$('conn').textContent='Clique pour te connecter au lecteur.';$('btBtn').style.display='';}
+ else $('conn').textContent='Ce navigateur ne gère pas le Bluetooth : utilise Chrome ou Edge (pas iPhone).';}
+</script></body></html>

@@ -262,6 +262,12 @@ Page web, Réglages, fichier `.bin`. Tu peux aussi passer par l'IDE, avec le por
 
 ## Appli Android « Bobines K2 »
 
+- **Lecteur éteint ?** L'appli garde une copie du stock et de la bibliothèque sur le téléphone. On peut modifier
+  l'état, le poids, le prix, l'emplacement, les notes, les quantités (+/−) et ajouter ou retirer des filaments ;
+  les changements partent tout seuls vers le lecteur dès qu'il est rallumé (bandeau « 📴 Lecteur éteint … en attente »).
+  Lire ou écrire un tag, le CFS, la carte SD restent impossibles sans le lecteur.
+- La page est rangée dans l'appli ; quand le lecteur a une version plus récente, l'appli la récupère toute seule.
+
 - Installe BobinesK2.apk sur le téléphone (autoriser « sources inconnues » la première fois).
 - L'appli trouve le boîtier toute seule sur le Wi-Fi (sinon : taper son adresse IP, affichée sur l'écran Infos).
 - Elle affiche la même page que http://rfid-k2.local (stock, écriture des tags, réglages…).

@@ -62,7 +62,7 @@
                STK|uid|code|couleur|poids|fourn|état|date|nom ... STKEND|version   STV|version (stock modifié)   SD|1 ou 0|Mo total|Mo utilisés|lignes historique
 */
 
-#define VERSION_PROG "2 déc. 2026 · 19h15"   // affichée sur la page web, l'écran Infos et le moniteur série
+#define VERSION_PROG "6 déc. 2026 · 17h30"   // affichée sur la page web, l'écran Infos et le moniteur série
 #include "types_rfid.h"
 #include "icone.h"          // icône de l'appli (écran d'accueil du téléphone)
 #include <WiFi.h>
@@ -682,7 +682,23 @@ void stockSuppr(const String& uid) {
   evenement("supprimee", b);
 }
 // bobine sans tag : identifiant « M » + 7 chiffres hexa
+// modification déjà reçue (l'appli renvoie sa file d'attente) : la 1re bobine existe déjà
+bool dejaFait(String ids) {
+  if (!ids.length()) return false;
+  int v = ids.indexOf(','); String id = v < 0 ? ids : ids.substring(0, v); id.trim(); id.toUpperCase();
+  return stockFind(id) >= 0;
+}
+// identifiants imposés par l'appli (bobines créées hors ligne sur le téléphone) : « M1234ABC,M5678DEF »
+String idsImposes;
 String uidManuel() {
+  while (idsImposes.length()) {
+    int v = idsImposes.indexOf(','); String id = v < 0 ? idsImposes : idsImposes.substring(0, v);
+    idsImposes = v < 0 ? "" : idsImposes.substring(v + 1);
+    id.trim(); id.toUpperCase();
+    bool bon = id.length() == 8 && id[0] == 'M';
+    for (int i = 1; i < 8 && bon; i++) bon = isxdigit((unsigned char)id[i]);
+    if (bon && stockFind(id) < 0) return id;
+  }
   char b[9];
   do snprintf(b, sizeof(b), "M%07lX", (unsigned long)(esp_random() & 0xFFFFFFF)); while (stockFind(b) >= 0);
   return b;
@@ -2361,8 +2377,16 @@ void webBegin() {
     delay(300); ESP.restart();
   });
   server.on("/api/stockinfo", []() { stockInfo(server.arg("u"), server.arg("p"), server.arg("e"), server.arg("o")); sendJson("{\"ok\":true}"); });
-  server.on("/api/stockcopy", []() { sendJson("{\"n\":" + String(stockCopie(server.arg("u"), server.arg("n").toInt())) + "}"); });
-  server.on("/api/stocknew", []() { sendJson("{\"n\":" + String(stockNouveau(server.arg("i").toInt(), server.arg("n").toInt())) + "}"); });
+  server.on("/api/stockcopy", []() {
+    if (dejaFait(server.arg("ids"))) { sendJson("{\"n\":0}"); return; }
+    idsImposes = server.arg("ids"); int n = stockCopie(server.arg("u"), server.arg("n").toInt()); idsImposes = "";
+    sendJson("{\"n\":" + String(n) + "}");
+  });
+  server.on("/api/stocknew", []() {
+    if (dejaFait(server.arg("ids"))) { sendJson("{\"n\":0}"); return; }
+    idsImposes = server.arg("ids"); int n = stockNouveau(server.arg("i").toInt(), server.arg("n").toInt()); idsImposes = "";
+    sendJson("{\"n\":" + String(n) + "}");
+  });
   server.on("/api/stockimport", HTTP_POST, []() { sendJson("{\"n\":" + String(stockImport(server.arg("d"))) + "}"); });
   // ---- Domotique ----
   server.on("/api/domo", []() {
@@ -2480,6 +2504,7 @@ void webBegin() {
     else if (up.status == UPLOAD_FILE_WRITE) Update.write(up.buf, up.currentSize);
     else if (up.status == UPLOAD_FILE_END) Update.end(true);
   });
+  server.enableCORS(true);                    // l'appli Android (page intégrée) peut parler au boîtier
   server.begin();
 }
 
