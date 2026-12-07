@@ -1,0 +1,14 @@
+{
+  "lecteur": {
+    "num": 2026120720,
+    "version": "7 déc. 2026 · 20h",
+    "taille": 1651696,
+    "notes": "Mise à jour automatique depuis GitHub ; version du lecteur affichée dans l'appli."
+  },
+  "appli": {
+    "code": 5,
+    "nom": "2.3",
+    "apk": "https://raw.githubusercontent.com/jcab41-sys/RFID_K2_Bobines/main/appli_android/BobinesK2.apk",
+    "notes": "L'appli et le lecteur se mettent maintenant à jour tout seuls."
+  }
+}

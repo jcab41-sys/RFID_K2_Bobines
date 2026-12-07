@@ -44,7 +44,7 @@ textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #444;backgrou
 .bob .n{flex:1}.bob small{color:#99a}.bob select{width:auto;padding:5px;font-size:13px}.bob button{padding:6px 9px;font-size:13px}
 .bas{background:#3a2a1a}
 </style></head><body>
-<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 7 déc. 2026 · 19h</small></h1>
+<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 7 déc. 2026 · 20h</small></h1>
 <div class="st" id="conn">Connexion…</div>
 <div id="horsLigne" class="wait" style="display:none;margin-top:8px"></div>
 <button class="big b" id="btBtn" style="display:none" onclick="bleConnect()">Se connecter en Bluetooth</button>
@@ -275,8 +275,12 @@ Le boîtier réveille et interroge le tag 15 fois avec chaque réglage de gain (
 <label style="color:#eee"><input type="checkbox" id="jy" style="width:auto" onchange="joy()"> Inverser haut et bas</label>
 <label style="color:#eee"><input type="checkbox" id="jx" style="width:auto" onchange="joy()"> Inverser gauche et droite</label>
 <label>Mise à jour du programme du lecteur</label>
-<div style="color:#ccc;font-size:13px">Programme du lecteur : <b id="verLect">?</b> · page : <b>7 déc. 2026 · 19h</b></div>
-<div id="verDiff" class="err" style="display:none;font-size:13px">⚠️ Le lecteur n'a pas la même version que cette page : envoie-lui le nouveau programme.</div>
+<div style="color:#ccc;font-size:13px">Programme du lecteur : <b id="verLect">?</b> · page : <b>7 déc. 2026 · 20h</b></div>
+<div style="color:#ccc;font-size:13px">Dernière version publiée : <b id="verPub">?</b></div>
+<div id="verDiff" class="err" style="display:none;font-size:13px"></div>
+<label style="color:#eee"><input type="checkbox" id="majAutoCk" style="width:auto" onchange="http.q('/api/maj?auto='+(this.checked?1:0))"> Mettre à jour le lecteur automatiquement (il vérifie sur GitHub au démarrage et toutes les 6 h)</label>
+<button type="button" class="big g" onclick="majGithub(true)">Mettre à jour maintenant depuis GitHub</button>
+<div style="color:#999;font-size:12px;margin-top:8px">Ou avec un fichier .bin compilé toi-même :</div>
 <input type="file" id="fBin" accept=".bin,application/octet-stream">
 <button type="button" class="big b" onclick="majProg()">Envoyer la mise à jour</button>
 <div style="background:#333;border-radius:6px;height:14px;margin-top:6px;overflow:hidden"><div id="majBarre" style="background:#3a8;height:100%;width:0"></div></div>
@@ -289,20 +293,50 @@ Le boîtier réveille et interroge le tag 15 fois avec chaque réglage de gain (
 const APP=navigator.userAgent.includes('BobinesK2App');
 if(APP){const f0=window.fetch.bind(window);window.fetch=(u,o)=>f0(typeof u=='string'&&u[0]=='/'?(window.BOITIER||'')+u:u,o);}
 function majProgres(p){majBarre.style.width=p+'%';majMsg.textContent='Envoi : '+p+' %';}
-function majVer(v){verLect.textContent=v;verDiff.style.display=v=='7 déc. 2026 · 19h'?'none':'block';}
+const MAJ_URL='https://raw.githubusercontent.com/jcab41-sys/RFID_K2_Bobines/main/mises_a_jour/';
+let lectJob=false,PUB=null,pubT=0,majEnCours=false,majAutoFaite=false,lectNum=-1;
+function majVer(v,num){verLect.textContent=v;if(num!==undefined)lectNum=num;majComparer();}
+function majComparer(){
+  if(!PUB||lectNum<0&&verLect.textContent=='?')return;
+  verPub.textContent=PUB.lecteur.version;
+  const vieux=lectNum<PUB.lecteur.num;
+  verDiff.style.display=vieux?'block':'none';
+  if(!vieux||majEnCours||lectJob)return;   // jamais pendant une écriture de tag
+  if(lectNum>0){verDiff.textContent='Une nouvelle version existe : le lecteur va l\'installer tout seul dans quelques secondes.';
+    if(!majAutoFaite){majAutoFaite=true;http.q('/api/maj?go=1');}}
+  else{verDiff.textContent='Le lecteur a un ancien programme qui ne sait pas encore se mettre à jour seul : envoi automatique de la nouvelle version…';
+    if(!majAutoFaite){majAutoFaite=true;majGithub(false);}}
+}
+function majPub(){if(Date.now()-pubT<6*3600e3&&PUB)return;pubT=Date.now();
+  fetch(MAJ_URL+'version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{PUB=j;majComparer();}).catch(()=>{pubT=0;});}
+function majGithub(manuel){
+  if(majEnCours)return;
+  if(lectNum>0&&!manuel)return;
+  if(lectNum>0){majEnCours=true;majMsg.textContent='Le lecteur cherche la mise à jour sur GitHub…';
+    http.q('/api/maj?go=1').then(()=>{let n=0;const t=setInterval(()=>{n++;http.q('/api/maj').then(m=>{if(!m||m.etat===undefined)return;majMsg.textContent='Lecteur : '+m.etat;
+      if(m.etat=='à jour'||m.etat.indexOf('chec')>=0||m.etat.indexOf('injoignable')>=0||n>20){clearInterval(t);majEnCours=false;}})
+      .catch(()=>{majMsg.textContent='Le lecteur installe la mise à jour et redémarre…';if(n>40){clearInterval(t);majEnCours=false;}});},3000);});return;}
+  majEnCours=true;majMsg.textContent='Téléchargement de la nouvelle version depuis GitHub…';majBarre.style.width='0';
+  fetch(MAJ_URL+'lecteur.bin?t='+Date.now(),{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.blob();}).then(b=>{
+    majEnvoyer(new File([b],'RFID_K2_Bobines.ino.bin'));}).catch(()=>{majEnCours=false;majMsg.textContent='❌ Impossible de télécharger la mise à jour (Internet ?)';});
+}
 function majFin(ok){
+  majEnCours=false;
   if(!ok){majBarre.style.width='0';majMsg.textContent='❌ Échec : le lecteur est-il allumé et sur le même Wi-Fi ? Vérifie aussi que c\'est bien le fichier RFID_K2_Bobines.ino.bin';return;}
   majBarre.style.width='100%';majMsg.textContent='✅ Programme envoyé. Le lecteur redémarre… (environ 20 s)';
   let n=0;const t=setInterval(()=>{n++;if(n<3)return;   // on laisse le temps au lecteur de redémarrer
     fetch('/api/state').then(r=>{if(!r.ok)throw 0;return r.json();}).then(s=>{if(!s||s.bat===undefined)throw 0;clearInterval(t);
-      majMsg.textContent='✅ Lecteur redémarré, version : '+(s.ver||'ancienne');majVer(s.ver||'ancienne version');})
+      majMsg.textContent='✅ Lecteur redémarré, version : '+(s.ver||'ancienne');majVer(s.ver||'ancienne version',s.num||0);})
     .catch(()=>{if(n>30){clearInterval(t);majMsg.textContent='Le lecteur ne répond pas encore : regarde son écran.';}});},3000);
 }
 function majProg(){
   const f=fBin.files[0];if(!f){majMsg.textContent='Choisis d\'abord le fichier .bin';return;}
   if(!/\.bin$/i.test(f.name)||/bootloader|partitions|merged/i.test(f.name)){majMsg.textContent='Mauvais fichier : prends RFID_K2_Bobines.ino.bin (sans « bootloader », « partitions » ni « merged » dans le nom)';return;}
   if(f.size<100000){majMsg.textContent='Ce fichier est trop petit pour être le programme';return;}
-  majProgres(0);
+  majEnvoyer(f);
+}
+function majEnvoyer(f){
+  majEnCours=true;majProgres(0);
   if(APP&&window.AppBobines&&AppBobines.envoyerProg){   // appli : c'est elle qui envoie (marche même avec un ancien programme)
     const rd=new FileReader();rd.onload=()=>AppBobines.envoyerProg(rd.result.split(',')[1],f.name);rd.readAsDataURL(f);return;}
   const fd=new FormData();fd.append('f',f,f.name);const x=new XMLHttpRequest();
@@ -679,7 +713,7 @@ const http={
    if(!appInit){appInit=1;setPart(s.app,0);}
    if(s.bat)showBat(s.bat.mv,s.bat.p,s.veille);if(s.ecran)showEcran(s.ecran.l,s.ecran.t,s.ecran.r);if(s.sd)showSd(s.sd.ok,s.sd.tot,s.sd.use);
    if(s.bleon!=null){$('bleOn').checked=!!s.bleon;$('memSt').textContent='Mémoire libre : '+Math.round(s.mem/1024)+' ko'+(s.psram?' · PSRAM : oui':' · PSRAM : non')+'. Couper le Bluetooth libère environ 65 ko.';}
-   if(s.ver!==undefined||enLigne)majVer(s.ver||'ancienne version (avant le 7 déc.)');
+   if(s.ver!==undefined||enLigne){lectJob=!!s.job;majVer(s.ver||'ancienne version (avant le 7 déc.)',s.num||0);if(s.majauto!==undefined)majAutoCk.checked=s.majauto==1;majPub();}
    if(!joyInit){joyInit=1;js.checked=s.joy.s==1;jx.checked=s.joy.x==1;jy.checked=s.joy.y==1;}}
   else if(APP){$('conn').textContent='📴 Lecteur éteint ou hors de portée';if(!appInit){appInit=1;setPart('k2',0);}if(!horsCharge){horsCharge=1;this.stock();}}
   else $('conn').textContent='Lecteur injoignable…';

@@ -62,7 +62,8 @@
                STK|uid|code|couleur|poids|fourn|état|date|nom ... STKEND|version   STV|version (stock modifié)   SD|1 ou 0|Mo total|Mo utilisés|lignes historique
 */
 
-#define VERSION_PROG "7 déc. 2026 · 19h"   // affichée sur la page web, l'écran Infos et le moniteur série
+#define VERSION_PROG "7 déc. 2026 · 20h"
+#define VERSION_NUM 2026120720UL           // numéro comparé à celui publié sur GitHub (mise à jour automatique)   // affichée sur la page web, l'écran Infos et le moniteur série
 #include "types_rfid.h"
 #include "icone.h"          // icône de l'appli (écran d'accueil du téléphone)
 #include <WiFi.h>
@@ -86,6 +87,7 @@
 #include <NimBLEDevice.h>
 #include <PubSubClient.h>      // MQTT (Home Assistant…) : bibliothèque « PubSubClient » de Nick O'Leary
 #include <HTTPClient.h>        // notifications téléphone (ntfy)
+#include <HTTPUpdate.h>        // mise à jour automatique depuis GitHub
 #include <WiFiClientSecure.h>
 #include <ArduinoJson.h>       // lecture du CFS : bibliothèque « ArduinoJson » de Benoit Blanchon (version 7)
 #include "page_html.h"
@@ -343,6 +345,12 @@ String cleanName(String s) {
   if (s.length() > 24) s = s.substring(0, 24);
   return s;
 }
+// mise à jour automatique (voir majTask)
+bool majAuto = true;
+uint32_t majProchaine = 30000;
+uint32_t majDispo = 0;            // numéro de la version trouvée sur GitHub (0 = rien de plus récent)
+String majDispoNom, majEtat = "pas encore vérifié";
+bool majForcer = false;
 bool scanEnCours = false; String scanListe;   // résultat de la dernière recherche Wi-Fi (JSON)
 String jsonEsc(const String& s);
 void scanLire(int n) {                 // range les réseaux trouvés (sans doublons ni réseaux cachés)
@@ -2275,7 +2283,7 @@ void drawScreen() {
 void sendJson(const String& j) { touch(); server.send(200, "application/json", j); }
 
 void apiState() {
-  String j = "{\"ver\":\"" VERSION_PROG "\",\"ble\":" + String(bleConnected ? "true" : "false") +
+  String j = "{\"ver\":\"" VERSION_PROG "\",\"num\":" + String(VERSION_NUM) + ",\"majauto\":" + String(majAuto ? 1 : 0) + ",\"ble\":" + String(bleConnected ? "true" : "false") +
              ",\"mode\":\"" + String(modeECB ? "ecb" : "cbc") + "\"" +
              ",\"job\":" + String(job.active ? "true" : "false") +
              ",\"app\":\"" + String(modeTags ? "tags" : "k2") + "\"" +
@@ -2310,6 +2318,12 @@ void webBegin() {
     server.send_P(200, "text/html; charset=utf-8", (const char*)PAGE_GZ, sizeof(PAGE_GZ));
   });
   server.on("/api/state", apiState);
+  server.on("/api/maj", []() {                        // mise à jour automatique : état, réglage, vérifier maintenant
+    if (server.hasArg("auto")) { majAuto = server.arg("auto") == "1"; prefs.putBool("majauto", majAuto); }
+    if (server.hasArg("go")) { majForcer = true; majProchaine = 0; }
+    server.send(200, "application/json", "{\"auto\":" + String(majAuto ? 1 : 0) + ",\"num\":" + String(VERSION_NUM) +
+      ",\"dispo\":" + String(majDispo) + ",\"dispoNom\":\"" + jsonEsc(majDispoNom) + "\",\"etat\":\"" + jsonEsc(majEtat) + "\"}");
+  });
   server.on("/api/lib", apiLib);
   server.on("/api/write", []() { startJob(server.arg("f"), server.arg("c"), server.arg("l"), server.arg("v"), ""); sendJson("{\"ok\":true}"); });
   server.on("/api/add", []() { libAdd(server.arg("n"), server.arg("f"), server.arg("c"), server.arg("l"), server.arg("v")); libSave(); redraw = true; sendJson("{\"ok\":true}"); });
@@ -2539,6 +2553,7 @@ void setup() {
   modeTags = prefs.getBool("mtags", false);
   joySwap = prefs.getBool("jswap", true); joyInvX = prefs.getBool("jix", false); joyInvY = prefs.getBool("jiy", false);
   veilleMin = prefs.getUShort("veille", 5);
+  majAuto = prefs.getBool("majauto", true);
 
   ecranLum = prefs.getUChar("elum", 200); ecranType = prefs.getUChar("etype", 0); ecranRetourne = prefs.getBool("eret", false);
 
@@ -2620,6 +2635,65 @@ void setup() {
   touch();
 }
 
+// ======================================================================
+// ---- Mise à jour automatique : le lecteur regarde sur GitHub s'il existe une version plus récente
+//      (30 s après le démarrage, puis toutes les 6 h) et l'installe tout seul quand il ne fait rien.
+// ======================================================================
+#define MAJ_JSON "https://raw.githubusercontent.com/jcab41-sys/RFID_K2_Bobines/main/mises_a_jour/version.json"
+
+static void majEcran(const char* l1, const char* l2) {
+  oled.clearBuffer(); oled.setFont(u8g2_font_helvB14_tf); centre(l1, 60);
+  oled.setFont(u8g2_font_helvR10_tf); centre(l2, 90); oled.sendBuffer();
+}
+
+bool majVerifier() {                                   // lit version.json ; true si une version plus récente existe
+  WiFiClientSecure cl; cl.setInsecure(); cl.setTimeout(8);
+  HTTPClient h; h.setTimeout(8000); h.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  if (!h.begin(cl, String(MAJ_JSON) + "?t=" + String(millis()))) { majEtat = "GitHub injoignable"; return false; }
+  int code = h.GET();
+  if (code != 200) { h.end(); majEtat = "GitHub injoignable (" + String(code) + ")"; return false; }
+  JsonDocument d; DeserializationError e = deserializeJson(d, h.getString()); h.end();
+  if (e) { majEtat = "fichier de version illisible"; return false; }
+  uint32_t num = d["lecteur"]["num"] | 0UL;
+  majDispoNom = (const char*)(d["lecteur"]["version"] | "");
+  if (num > VERSION_NUM) { majDispo = num; majEtat = "nouvelle version : " + majDispoNom; return true; }
+  majDispo = 0; majEtat = "à jour"; return false;
+}
+
+void majInstaller() {
+  if (!majDispo) return;
+  WiFiClientSecure cl; cl.setInsecure(); cl.setTimeout(20);
+  httpUpdate.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  httpUpdate.rebootOnUpdate(false);
+  static int dernier; dernier = -1;
+  httpUpdate.onProgress([](int fait, int total) {
+    touch(); if (total <= 0) return;
+    int p = (int)((int64_t)fait * 100 / total);
+    if (p != dernier && p % 5 == 0) { dernier = p; char b[24]; snprintf(b, sizeof b, "%d %%", p); majEcran("Mise à jour...", b); }
+  });
+  majEcran("Mise à jour...", "téléchargement");
+  Serial.println("Mise à jour automatique vers " + majDispoNom);
+  t_httpUpdate_return r = httpUpdate.update(cl, "https://raw.githubusercontent.com/jcab41-sys/RFID_K2_Bobines/main/mises_a_jour/lecteur.bin");
+  if (r == HTTP_UPDATE_OK) { majEcran("Mise à jour finie", "redémarrage"); prefs.putUInt("majrate", 0); delay(1500); ESP.restart(); }
+  majEtat = "échec : " + httpUpdate.getLastErrorString();
+  Serial.println("Mise à jour : " + majEtat);
+  prefs.putUInt("majrate", majDispo);                  // on ne réessaie cette version qu'au prochain contrôle
+  majEcran("Mise à jour ratée", "on réessaiera");
+  delay(2000);
+}
+
+void majTask() {
+  if (WiFi.status() != WL_CONNECTED || millis() < majProchaine) return;
+  if (!majAuto && !majForcer) return;
+  if (job.active || bleConnected || scanEnCours) { majProchaine = millis() + 60000; return; }   // occupé : on attend 1 min
+  bool force = majForcer; majForcer = false;
+  majProchaine = millis() + 6UL * 3600UL * 1000UL;
+  if (!majVerifier()) return;
+  if (!force && batPct >= 0 && batPct < 20) { majEtat += " (batterie trop faible, attente)"; majProchaine = millis() + 1800000UL; return; }
+  if (!force && prefs.getUInt("majrate", 0) == majDispo && millis() < 120000) return;   // déjà raté juste avant
+  majInstaller();
+}
+
 void loop() {
   if (bootEtape && millis() > 30000) { bootEtape = 0; bootPlantages = 0; }   // démarrage réussi
   if (cfsBrutPret) cfsTraiter();
@@ -2638,6 +2712,7 @@ void loop() {
   batterieTask();
   veilleTask();
   domoTask();
+  majTask();
   drawScreen();
   delay(2);
 }

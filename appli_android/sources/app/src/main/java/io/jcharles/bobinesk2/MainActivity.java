@@ -248,6 +248,7 @@ public class MainActivity extends Activity {
         super.onResume();
         chercher();
         AlerteJob.verifierEnFond(this);          // les alertes en attente s'affichent tout de suite
+        MajAppli.verifierAuDemarrage(this);      // nouvelle version de l'appli sur GitHub ?
     }
 
     @Override

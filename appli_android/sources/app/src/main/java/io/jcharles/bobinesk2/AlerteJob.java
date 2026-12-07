@@ -36,7 +36,7 @@ public class AlerteJob extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters p) {
-        new Thread(() -> { verifier(this); jobFinished(p, false); }).start();
+        new Thread(() -> { verifier(this); MajAppli.verifierEtNotifier(this); jobFinished(p, false); }).start();
         return true;
     }
 

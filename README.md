@@ -8,6 +8,7 @@
 |---|---|
 | `RFID_K2_Bobines/` | programme du boîtier (Arduino IDE) |
 | `appli_android/` | appli Android « Bobines K2 » (`BobinesK2.apk` + sources) |
+| `mises_a_jour/` | dernière version du programme du lecteur (`lecteur.bin`) et `version.json`, lus par le lecteur et l'appli pour se mettre à jour seuls |
 | `boitier/` | boîtier et support mural (OpenSCAD + STL/3MF) |
 | `Test_RFID/` | petit programme de test du lecteur RC522 |
 | `docs/` | câblage, implantation, guide de montage, captures |
@@ -210,14 +211,12 @@ Dans la page, rubrique « Mes matières » : donne la marque, le nom, la matièr
 Ouvre `rfid_k2_bluetooth.html` dans **Chrome ou Edge** (PC ou Android, pas iPhone). Batterie, veille et sauvegarde SD marchent aussi en Bluetooth.
 
 ## Mise à jour
-Sans câble, depuis l'appli ou la page web :
-1. Dans l'IDE Arduino : **Croquis > Exporter les binaires compilés**. Le fichier `RFID_K2_Bobines.ino.bin` apparaît dans le dossier `build` du croquis.
-2. Copie-le sur le téléphone (ou reste sur le PC).
-3. Appli ou page web, onglet **Réglages > Mise à jour du programme du lecteur** : choisis le fichier, puis **Envoyer la mise à jour**. Une barre montre l'avancement, le lecteur redémarre tout seul et sa nouvelle version s'affiche.
+**Tout est automatique** : les nouvelles versions sont publiées dans le dossier `mises_a_jour/` de ce dépôt.
+- **Le lecteur** regarde sur GitHub 30 s après son démarrage, puis toutes les 6 h. S'il trouve une version plus récente, il l'installe tout seul quand il ne fait rien (pas pendant l'écriture d'un tag, pas si la batterie est sous 20 %). L'écran affiche « Mise à jour… » avec le pourcentage, puis il redémarre. Le stock et les réglages sont gardés. Réglage : Réglages > « Mettre à jour le lecteur automatiquement ».
+- **L'appli** vérifie à chaque ouverture (au plus une fois par heure) et en arrière-plan. Elle propose « Installer » et envoie une notification. La première fois, Android demande d'autoriser « Bobines K2 » à installer des applis.
+- Un lecteur avec un ancien programme (avant le 7 déc. 2026, 20 h) ne sait pas se mettre à jour seul : l'appli lui envoie la nouvelle version automatiquement dès qu'elle le voit.
 
-La page indique la version du programme du lecteur et prévient si elle n'est pas la même que celle de la page.
-Tu peux aussi passer par l'IDE, avec le port réseau « rfid-k2 » (mot de passe : n'importe quoi). Le lecteur doit être allumé et pas en veille.
-
+À la main, si besoin : Réglages > « Mettre à jour maintenant depuis GitHub », ou un fichier `.bin` exporté de l'IDE (Croquis > Exporter les binaires compilés, fichier `RFID_K2_Bobines.ino.bin`), ou l'IDE avec le port réseau « rfid-k2 » (mot de passe : n'importe quoi).
 
 ## Poids restant et vue grille
 
