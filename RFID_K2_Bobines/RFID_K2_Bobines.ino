@@ -62,7 +62,7 @@
                STK|uid|code|couleur|poids|fourn|état|date|nom ... STKEND|version   STV|version (stock modifié)   SD|1 ou 0|Mo total|Mo utilisés|lignes historique
 */
 
-#define VERSION_PROG "7 déc. 2026 · 18h"   // affichée sur la page web, l'écran Infos et le moniteur série
+#define VERSION_PROG "7 déc. 2026 · 19h"   // affichée sur la page web, l'écran Infos et le moniteur série
 #include "types_rfid.h"
 #include "icone.h"          // icône de l'appli (écran d'accueil du téléphone)
 #include <WiFi.h>
@@ -2275,7 +2275,7 @@ void drawScreen() {
 void sendJson(const String& j) { touch(); server.send(200, "application/json", j); }
 
 void apiState() {
-  String j = "{\"ble\":" + String(bleConnected ? "true" : "false") +
+  String j = "{\"ver\":\"" VERSION_PROG "\",\"ble\":" + String(bleConnected ? "true" : "false") +
              ",\"mode\":\"" + String(modeECB ? "ecb" : "cbc") + "\"" +
              ",\"job\":" + String(job.active ? "true" : "false") +
              ",\"app\":\"" + String(modeTags ? "tags" : "k2") + "\"" +
@@ -2500,8 +2500,8 @@ void webBegin() {
     delay(800); if (ok) ESP.restart();
   }, []() {
     HTTPUpload& up = server.upload();
-    if (up.status == UPLOAD_FILE_START) { oled.clearBuffer(); oled.setFont(u8g2_font_helvB14_tf); centre("Mise à jour...", 70); oled.sendBuffer(); Update.begin(UPDATE_SIZE_UNKNOWN); }
-    else if (up.status == UPLOAD_FILE_WRITE) Update.write(up.buf, up.currentSize);
+    if (up.status == UPLOAD_FILE_START) { touch(); oled.clearBuffer(); oled.setFont(u8g2_font_helvB14_tf); centre("Mise à jour...", 70); oled.sendBuffer(); Update.begin(UPDATE_SIZE_UNKNOWN); }
+    else if (up.status == UPLOAD_FILE_WRITE) { touch(); Update.write(up.buf, up.currentSize); }
     else if (up.status == UPLOAD_FILE_END) Update.end(true);
   });
   server.enableCORS(true);                    // l'appli Android (page intégrée) peut parler au boîtier

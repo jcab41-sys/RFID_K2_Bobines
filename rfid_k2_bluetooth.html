@@ -44,7 +44,7 @@ textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #444;backgrou
 .bob .n{flex:1}.bob small{color:#99a}.bob select{width:auto;padding:5px;font-size:13px}.bob button{padding:6px 9px;font-size:13px}
 .bas{background:#3a2a1a}
 </style></head><body>
-<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 7 déc. 2026 · 18h</small></h1>
+<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 7 déc. 2026 · 19h</small></h1>
 <div class="st" id="conn">Connexion…</div>
 <div id="horsLigne" class="wait" style="display:none;margin-top:8px"></div>
 <button class="big b" id="btBtn" style="display:none" onclick="bleConnect()">Se connecter en Bluetooth</button>
@@ -274,15 +274,42 @@ Le boîtier réveille et interroge le tag 15 fois avec chaque réglage de gain (
 <label style="color:#eee"><input type="checkbox" id="js" style="width:auto" onchange="joy()"> Échanger haut/bas et gauche/droite</label>
 <label style="color:#eee"><input type="checkbox" id="jy" style="width:auto" onchange="joy()"> Inverser haut et bas</label>
 <label style="color:#eee"><input type="checkbox" id="jx" style="width:auto" onchange="joy()"> Inverser gauche et droite</label>
-<label>Mise à jour du firmware (.bin)</label>
-<form method="POST" action="/update" enctype="multipart/form-data">
-<input type="file" name="f" accept=".bin"><button class="big b">Envoyer la mise à jour</button></form>
+<label>Mise à jour du programme du lecteur</label>
+<div style="color:#ccc;font-size:13px">Programme du lecteur : <b id="verLect">?</b> · page : <b>7 déc. 2026 · 19h</b></div>
+<div id="verDiff" class="err" style="display:none;font-size:13px">⚠️ Le lecteur n'a pas la même version que cette page : envoie-lui le nouveau programme.</div>
+<input type="file" id="fBin" accept=".bin,application/octet-stream">
+<button type="button" class="big b" onclick="majProg()">Envoyer la mise à jour</button>
+<div style="background:#333;border-radius:6px;height:14px;margin-top:6px;overflow:hidden"><div id="majBarre" style="background:#3a8;height:100%;width:0"></div></div>
+<div id="majMsg" style="font-size:13px"></div>
+<small>Dans l'IDE Arduino : <b>Croquis &gt; Exporter les binaires compilés</b>, puis choisis ici le fichier <b>RFID_K2_Bobines.ino.bin</b> (dossier build du croquis). Le lecteur redémarre tout seul ; le stock et les réglages sont gardés.</small>
 </div></div>
 
 <script>
 /* ---- Appli Android « Bobines K2 » : la page est dans l'appli, les ordres partent vers le boîtier ---- */
 const APP=navigator.userAgent.includes('BobinesK2App');
 if(APP){const f0=window.fetch.bind(window);window.fetch=(u,o)=>f0(typeof u=='string'&&u[0]=='/'?(window.BOITIER||'')+u:u,o);}
+function majProgres(p){majBarre.style.width=p+'%';majMsg.textContent='Envoi : '+p+' %';}
+function majVer(v){verLect.textContent=v;verDiff.style.display=v=='7 déc. 2026 · 19h'?'none':'block';}
+function majFin(ok){
+  if(!ok){majBarre.style.width='0';majMsg.textContent='❌ Échec : le lecteur est-il allumé et sur le même Wi-Fi ? Vérifie aussi que c\'est bien le fichier RFID_K2_Bobines.ino.bin';return;}
+  majBarre.style.width='100%';majMsg.textContent='✅ Programme envoyé. Le lecteur redémarre… (environ 20 s)';
+  let n=0;const t=setInterval(()=>{n++;if(n<3)return;   // on laisse le temps au lecteur de redémarrer
+    fetch('/api/state').then(r=>{if(!r.ok)throw 0;return r.json();}).then(s=>{if(!s||s.bat===undefined)throw 0;clearInterval(t);
+      majMsg.textContent='✅ Lecteur redémarré, version : '+(s.ver||'ancienne');majVer(s.ver||'ancienne version');})
+    .catch(()=>{if(n>30){clearInterval(t);majMsg.textContent='Le lecteur ne répond pas encore : regarde son écran.';}});},3000);
+}
+function majProg(){
+  const f=fBin.files[0];if(!f){majMsg.textContent='Choisis d\'abord le fichier .bin';return;}
+  if(!/\.bin$/i.test(f.name)||/bootloader|partitions|merged/i.test(f.name)){majMsg.textContent='Mauvais fichier : prends RFID_K2_Bobines.ino.bin (sans « bootloader », « partitions » ni « merged » dans le nom)';return;}
+  if(f.size<100000){majMsg.textContent='Ce fichier est trop petit pour être le programme';return;}
+  majProgres(0);
+  if(APP&&window.AppBobines&&AppBobines.envoyerProg){   // appli : c'est elle qui envoie (marche même avec un ancien programme)
+    const rd=new FileReader();rd.onload=()=>AppBobines.envoyerProg(rd.result.split(',')[1],f.name);rd.readAsDataURL(f);return;}
+  const fd=new FormData();fd.append('f',f,f.name);const x=new XMLHttpRequest();
+  x.upload.onprogress=e=>{if(e.lengthComputable)majProgres(Math.round(e.loaded*100/e.total));};
+  x.onload=()=>majFin(x.status==200&&x.responseText.indexOf('chec')<0);x.onerror=()=>majFin(false);
+  x.open('POST','/update');x.send(fd);
+}
 function aller(u){location.href=(APP?(window.BOITIER||''):'')+u;}
 const NUS='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 // Liste des matières du menu CFS de la K2 (code Creality, marque, nom)
@@ -652,6 +679,7 @@ const http={
    if(!appInit){appInit=1;setPart(s.app,0);}
    if(s.bat)showBat(s.bat.mv,s.bat.p,s.veille);if(s.ecran)showEcran(s.ecran.l,s.ecran.t,s.ecran.r);if(s.sd)showSd(s.sd.ok,s.sd.tot,s.sd.use);
    if(s.bleon!=null){$('bleOn').checked=!!s.bleon;$('memSt').textContent='Mémoire libre : '+Math.round(s.mem/1024)+' ko'+(s.psram?' · PSRAM : oui':' · PSRAM : non')+'. Couper le Bluetooth libère environ 65 ko.';}
+   if(s.ver!==undefined||enLigne)majVer(s.ver||'ancienne version (avant le 7 déc.)');
    if(!joyInit){joyInit=1;js.checked=s.joy.s==1;jx.checked=s.joy.x==1;jy.checked=s.joy.y==1;}}
   else if(APP){$('conn').textContent='📴 Lecteur éteint ou hors de portée';if(!appInit){appInit=1;setPart('k2',0);}if(!horsCharge){horsCharge=1;this.stock();}}
   else $('conn').textContent='Lecteur injoignable…';

@@ -210,7 +210,13 @@ Dans la page, rubrique « Mes matières » : donne la marque, le nom, la matièr
 Ouvre `rfid_k2_bluetooth.html` dans **Chrome ou Edge** (PC ou Android, pas iPhone). Batterie, veille et sauvegarde SD marchent aussi en Bluetooth.
 
 ## Mise à jour
-Page web, Réglages, fichier `.bin`. Tu peux aussi passer par l'IDE, avec le port réseau « rfid-k2 ». Le lecteur doit être allumé et pas en veille.
+Sans câble, depuis l'appli ou la page web :
+1. Dans l'IDE Arduino : **Croquis > Exporter les binaires compilés**. Le fichier `RFID_K2_Bobines.ino.bin` apparaît dans le dossier `build` du croquis.
+2. Copie-le sur le téléphone (ou reste sur le PC).
+3. Appli ou page web, onglet **Réglages > Mise à jour du programme du lecteur** : choisis le fichier, puis **Envoyer la mise à jour**. Une barre montre l'avancement, le lecteur redémarre tout seul et sa nouvelle version s'affiche.
+
+La page indique la version du programme du lecteur et prévient si elle n'est pas la même que celle de la page.
+Tu peux aussi passer par l'IDE, avec le port réseau « rfid-k2 » (mot de passe : n'importe quoi). Le lecteur doit être allumé et pas en veille.
 
 
 ## Poids restant et vue grille

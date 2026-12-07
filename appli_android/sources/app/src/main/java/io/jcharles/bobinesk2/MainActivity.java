@@ -72,6 +72,36 @@ public class MainActivity extends Activity {
             final String js = "window.BOITIER='http://" + ip + "';";
             ui.post(() -> web.evaluateJavascript(js, null));
         }
+        // mise à jour du programme du lecteur : l'appli envoie elle-même le fichier .bin (marche avec toutes les versions du lecteur)
+        @JavascriptInterface public void envoyerProg(String b64, String nom) {
+            new Thread(() -> {
+                boolean ok = false;
+                try {
+                    byte[] bin = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                    String lim = "----BobinesK2" + System.currentTimeMillis();
+                    byte[] tete = ("--" + lim + "\r\nContent-Disposition: form-data; name=\"f\"; filename=\"" + nom.replace("\"", "") + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+                    byte[] pied = ("\r\n--" + lim + "--\r\n").getBytes(StandardCharsets.UTF_8);
+                    HttpURLConnection c = (HttpURLConnection) new URL("http://" + adresse(MainActivity.this) + "/update").openConnection();
+                    c.setDoOutput(true); c.setRequestMethod("POST"); c.setConnectTimeout(5000); c.setReadTimeout(60000);
+                    c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + lim);
+                    c.setFixedLengthStreamingMode(tete.length + bin.length + pied.length);
+                    java.io.OutputStream o = c.getOutputStream();
+                    o.write(tete);
+                    int dernier = -1;
+                    for (int i = 0; i < bin.length; i += 4096) {
+                        o.write(bin, i, Math.min(4096, bin.length - i));
+                        int pc = (int) ((long) Math.min(bin.length, i + 4096) * 100 / bin.length);
+                        if (pc != dernier) { dernier = pc; final int q = pc; ui.post(() -> web.evaluateJavascript("majProgres(" + q + ")", null)); }
+                    }
+                    o.write(pied); o.flush();
+                    int code = c.getResponseCode();
+                    InputStream in = c.getInputStream(); byte[] b = new byte[512]; int n = in.read(b); in.close();
+                    ok = code == 200 && (n <= 0 || !new String(b, 0, n, StandardCharsets.UTF_8).contains("chec"));
+                } catch (Exception e) { ok = false; }
+                final boolean r = ok;
+                ui.post(() -> web.evaluateJavascript("majFin(" + r + ")", null));
+            }).start();
+        }
         // nouvelle version de la page envoyée par le lecteur : gardée pour le prochain lancement
         @JavascriptInterface public void majPage(String html) {
             if (html == null || !html.contains("BobinesK2App") || html.length() < 10000) return;
