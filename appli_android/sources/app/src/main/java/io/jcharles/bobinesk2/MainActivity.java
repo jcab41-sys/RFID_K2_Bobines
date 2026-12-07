@@ -31,6 +31,13 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import java.io.ByteArrayInputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
 import android.widget.Toast;
 
 import java.io.ByteArrayOutputStream;
@@ -101,7 +108,30 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " BobinesK2App");
         web.setBackgroundColor(Color.parseColor("#1d1f24"));
         web.addJavascriptInterface(new Pont(), "AppBobines");
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            // Les demandes de la page vers le lecteur passent par l'appli : ça marche quelle que soit
+            // la version du programme du lecteur (pas besoin qu'il autorise la page « bobines.app »).
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                if (!"GET".equals(r.getMethod()) || u.startsWith(ORIGINE) || !u.startsWith("http://" + adresse(MainActivity.this) + "/api/")) return null;
+                Map<String, String> h = new HashMap<>();
+                h.put("Access-Control-Allow-Origin", "*");
+                h.put("Cache-Control", "no-store");
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+                    c.setConnectTimeout(2500); c.setReadTimeout(u.contains("/api/rxtest") ? 60000 : 8000);
+                    int code = c.getResponseCode();
+                    InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    ByteArrayOutputStream o = new ByteArrayOutputStream();
+                    if (in != null) { byte[] b = new byte[4096]; for (int n; (n = in.read(b)) > 0; ) o.write(b, 0, n); in.close(); }
+                    String type = c.getContentType() == null ? "application/json" : c.getContentType().split(";")[0];
+                    return new WebResourceResponse(type, "UTF-8", code, code < 400 ? "OK" : "Erreur", h, new ByteArrayInputStream(o.toByteArray()));
+                } catch (Exception e) {
+                    // lecteur éteint ou hors de portée : la page passe en mode hors ligne
+                    return new WebResourceResponse("application/json", "UTF-8", 503, "Injoignable", h, new ByteArrayInputStream("{}".getBytes()));
+                }
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             // boutons « Importer (Excel) » et « Envoyer un fichier » de la page
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {

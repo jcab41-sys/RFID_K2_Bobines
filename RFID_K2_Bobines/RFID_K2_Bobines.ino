@@ -62,7 +62,7 @@
                STK|uid|code|couleur|poids|fourn|état|date|nom ... STKEND|version   STV|version (stock modifié)   SD|1 ou 0|Mo total|Mo utilisés|lignes historique
 */
 
-#define VERSION_PROG "6 déc. 2026 · 17h30"   // affichée sur la page web, l'écran Infos et le moniteur série
+#define VERSION_PROG "7 déc. 2026 · 18h"   // affichée sur la page web, l'écran Infos et le moniteur série
 #include "types_rfid.h"
 #include "icone.h"          // icône de l'appli (écran d'accueil du téléphone)
 #include <WiFi.h>

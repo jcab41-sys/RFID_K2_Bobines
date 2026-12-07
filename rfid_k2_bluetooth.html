@@ -44,7 +44,7 @@ textarea{width:100%;padding:9px;border-radius:8px;border:1px solid #444;backgrou
 .bob .n{flex:1}.bob small{color:#99a}.bob select{width:auto;padding:5px;font-size:13px}.bob button{padding:6px 9px;font-size:13px}
 .bas{background:#3a2a1a}
 </style></head><body>
-<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 6 déc. 2026 · 17h30</small></h1>
+<div class="c"><h1>Lecteur RFID <small style="font-size:12px;color:#80838c;font-weight:normal">version 7 déc. 2026 · 18h</small></h1>
 <div class="st" id="conn">Connexion…</div>
 <div id="horsLigne" class="wait" style="display:none;margin-top:8px"></div>
 <button class="big b" id="btBtn" style="display:none" onclick="bleConnect()">Se connecter en Bluetooth</button>
@@ -621,7 +621,7 @@ function libD(i){if(confirm('Supprimer « '+LIB[i].n+' » ?'))api.del(i);}
 const http={
  q(p){if(!APP)return fetch(p).then(r=>r.json()).catch(()=>null);
   let ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),2500);
-  return fetch(p,{signal:ctl.signal}).then(r=>r.json()).then(j=>{clearTimeout(t);enLigne=true;memo(p,j);return j;}).catch(()=>{clearTimeout(t);enLigne=false;return horsLigne(p);});},
+  return fetch(p,{signal:ctl.signal}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{clearTimeout(t);enLigne=true;memo(p,j);return j;}).catch(()=>{clearTimeout(t);enLigne=false;return horsLigne(p);});},
  write(d){this.q('/api/write?f='+d.f+'&c='+d.c+'&l='+d.l+'&v='+d.v);},
  add(d){this.q('/api/add?n='+encodeURIComponent(d.n)+'&f='+d.f+'&c='+d.c+'&l='+d.l+'&v='+d.v).then(()=>this.lib());},
  del(i){this.q('/api/del?i='+i).then(()=>this.lib());},
@@ -639,6 +639,8 @@ const http={
  veille(m){this.q('/api/veille?m='+m);},ecran(l,t,r){this.q('/api/ecran?l='+l+'&t='+t+'&r='+r);},sdSave(){this.q('/api/sdsave');},sdLoad(){this.q('/api/sdload').then(()=>{this.lib();this.mats();});},
  async poll(){let s=await this.q('/api/state');
   if(s&&APP&&FILE().length)await synchro();
+  if(s&&APP&&!vuEnLigne){vuEnLigne=1;this.lib();this.mats();this.stock();}   // lecteur (re)trouvé : on recharge tout
+  if(!s&&APP)vuEnLigne=0;
   if(s){$('conn').textContent='Connecté en Wi-Fi · '+(APP?(window.BOITIER||'').replace('http://',''):location.host)+(s.ble?' · Bluetooth occupé':'');$('mode').value=s.mode;
    if(s.res.id!=lastRes){lastRes=s.res.id;if(s.res.id>0)showRes(s.res.ok?1:0,s.res.msg);}
    if(s.tag.id!=lastTag){lastTag=s.tag.id;if(s.tag.id>0)showTag(s.tag);}
@@ -660,7 +662,7 @@ const http={
 /* ---- Mode hors ligne de l'appli : copie du stock et de la bibliothèque sur le téléphone ----
    Les modifications faites lecteur éteint sont gardées dans une file d'attente et envoyées
    au boîtier dès qu'il répond (dans l'ordre). */
-let enLigne=true,horsCharge=0;
+let enLigne=true,horsCharge=0,vuEnLigne=0;
 const CACHE=k=>{try{return JSON.parse(localStorage.getItem('c_'+k)||'null')}catch(e){return null}};
 const CACHE_SET=(k,v)=>{try{localStorage.setItem('c_'+k,JSON.stringify(v))}catch(e){}};
 const FILE=()=>CACHE('file')||[];
